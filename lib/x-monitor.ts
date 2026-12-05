@@ -1,3 +1,5 @@
+import { normalizeXMonitorMedia, type XMonitorMedia } from './x-monitor-media.ts';
+
 export interface XMonitorPost {
   id: string;
   author: string;
@@ -20,6 +22,9 @@ export interface XMonitorPost {
   candidate: boolean;
   discoverySource: string | null;
   megaViral: boolean;
+  media: XMonitorMedia[];
+  /** X flagged the attached media as sensitive; the UI blurs it until tapped. */
+  sensitive: boolean;
 }
 
 export interface XMonitorStatus {
@@ -91,6 +96,7 @@ export function normalizeXMonitorPost(value: unknown): XMonitorPost | null {
   if (!rawId || !url) return null;
 
   const predicted = numberOrNull(p.predicted_final_impressions);
+  const media = normalizeXMonitorMedia(p.media);
   return {
     id: rawId,
     author,
@@ -113,6 +119,8 @@ export function normalizeXMonitorPost(value: unknown): XMonitorPost | null {
     candidate: Boolean(p.candidate),
     discoverySource: stringOrNull(p.discovery_source),
     megaViral: Boolean(p.mega_viral),
+    media,
+    sensitive: media.length > 0 && p.sensitive === true,
   };
 }
 
@@ -184,6 +192,8 @@ function mergeForDetail(
       predictionConfidence:
         post.predictionConfidence ?? previous.predictionConfidence,
       buzzScore: post.buzzScore ?? previous.buzzScore,
+      media: post.media.length ? post.media : previous.media,
+      sensitive: post.media.length ? post.sensitive : previous.sensitive,
       impressions: Math.max(previous.impressions, post.impressions),
       likes: Math.max(previous.likes, post.likes),
       retweets: Math.max(previous.retweets, post.retweets),

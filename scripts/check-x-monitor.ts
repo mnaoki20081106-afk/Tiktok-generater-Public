@@ -6,6 +6,11 @@ import {
   splitXMonitorHits,
   xMonitorHealthMessage,
 } from '../lib/x-monitor.ts';
+import {
+  normalizeXMonitorMedia,
+  xMonitorMediaBadge,
+  xMonitorMediaSrc,
+} from '../lib/x-monitor-media.ts';
 
 const early = {
   post_id: '123',
@@ -207,5 +212,82 @@ assert.match(css, /\.xmon-flame-emoji/);
 assert.match(css, /\.xmon-sort-toggle/);
 assert.match(css, /data:image\/png;base64/);
 assert.match(css, /overflow-x: clip/);
+
+// --- attached media ---------------------------------------------------------
+const photo = (n: number, extra: Record<string, unknown> = {}) => ({
+  type: 'photo', url: `https://pbs.twimg.com/media/IMG${n}.jpg`, w: 1200, h: 800, ...extra,
+});
+
+assert.deepEqual(normalizeXMonitorPost(early)?.media, [], 'posts from older engine runs have no media');
+assert.equal(normalizeXMonitorPost(early)?.sensitive, false);
+
+const withMedia = normalizeXMonitorPost({
+  ...early,
+  media: [photo(1, { alt: ' 現場 ' }), { type: 'video', url: 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg', duration_ms: 65000 }],
+  sensitive: true,
+});
+assert.equal(withMedia?.media.length, 2);
+assert.deepEqual(withMedia?.media[0], {
+  type: 'photo', url: 'https://pbs.twimg.com/media/IMG1.jpg', width: 1200, height: 800, durationMs: null, alt: '現場',
+});
+assert.equal(withMedia?.media[1].durationMs, 65000);
+assert.equal(withMedia?.sensitive, true);
+assert.equal(
+  normalizeXMonitorPost({ ...early, sensitive: true })?.sensitive,
+  false,
+  'nothing to blur without media',
+);
+assert.equal(normalizeXMonitorPost({ ...early, media: [photo(1)], sensitive: 'true' })?.sensitive, false, 'only a literal true blurs');
+
+// The stored data is untrusted: only X's own https image CDN may reach <img src>.
+assert.deepEqual(
+  normalizeXMonitorMedia([
+    photo(1, { url: 'https://evil.example/media/a.jpg' }),
+    photo(2, { url: 'http://pbs.twimg.com/media/b.jpg' }),
+    photo(3, { url: 'https://pbs.twimg.com.evil.example/media/c.jpg' }),
+    photo(4, { url: 'https://pbs.twimg.com/media/d.jpg?x=1' }),
+    photo(5, { url: 'javascript:alert(1)' }),
+    photo(6, { url: 'https://pbs.twimg.com/media/e.jpg"onerror="x' }),
+    { type: 'poll', url: 'https://pbs.twimg.com/media/f.jpg' },
+    null, 7, 'x', {},
+    photo(8),
+  ]).map((m) => m.url),
+  ['https://pbs.twimg.com/media/IMG8.jpg'],
+);
+for (const bad of [undefined, null, 'x', 1, {}, { media: [] }]) {
+  assert.deepEqual(normalizeXMonitorMedia(bad), []);
+}
+assert.equal(normalizeXMonitorMedia([1, 2, 3, 4, 5, 6].map((n) => photo(n))).length, 4, 'capped at four');
+
+assert.equal(xMonitorMediaSrc({ url: 'https://pbs.twimg.com/media/IMG1.jpg' }, 'small'),
+  'https://pbs.twimg.com/media/IMG1?format=jpg&name=small');
+assert.equal(xMonitorMediaSrc({ url: 'https://pbs.twimg.com/media/IMG1.png' }, 'medium'),
+  'https://pbs.twimg.com/media/IMG1?format=png&name=medium');
+const thumb = 'https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg';
+assert.equal(xMonitorMediaSrc({ url: thumb }, 'small'), thumb);
+assert.equal(xMonitorMediaBadge({ type: 'video', durationMs: 65000 }), '動画 1:05');
+assert.equal(xMonitorMediaBadge({ type: 'video', durationMs: null }), '動画');
+assert.equal(xMonitorMediaBadge({ type: 'animated_gif', durationMs: null }), 'GIF');
+assert.equal(xMonitorMediaBadge({ type: 'photo', durationMs: null }), null);
+
+// Detail view merges the early and trending lists; a later copy without media
+// must not erase media that the other list carried.
+const merged = splitXMonitorHits({
+  early_posts: [{ ...early, media: [photo(1)], sensitive: true }],
+  trending_posts: [{ ...early }],
+});
+assert.equal(merged.earlyPosts[0].media.length, 1);
+assert.equal(merged.trendingPosts[0].media.length, 0);
+
+const cardSource = fs.readFileSync(new URL('../components/XPostCard.tsx', import.meta.url), 'utf8');
+const detailSource = fs.readFileSync(new URL('../app/x-monitor/[id]/page.tsx', import.meta.url), 'utf8');
+const mediaSource = fs.readFileSync(new URL('../components/XPostMedia.tsx', import.meta.url), 'utf8');
+assert.match(cardSource, /<XPostMedia media=\{post\.media\} sensitive=\{post\.sensitive\}/);
+assert.match(detailSource, /<XPostMedia media=\{post\.media\} sensitive=\{post\.sensitive\}/);
+assert.match(mediaSource, /^'use client';/, 'reveal state needs a client component');
+assert.match(mediaSource, /referrerPolicy="no-referrer"/);
+assert.match(mediaSource, /event\.preventDefault\(\)/, 'first tap on sensitive media reveals instead of navigating');
+assert.doesNotMatch(mediaSource, /from '@\/lib\/x-monitor'/, 'client component must not pull in the server-side loader');
+assert.match(fs.readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8'), /\.xmon-media-item\.is-hidden img \{ filter: blur/);
 
 console.log('✅ X monitor source-section contract checks passed');

@@ -220,6 +220,16 @@ body {
 .xmon-handle, .xmon-time, .xmon-dot-separator { color: #77828c; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
 .xmon-rank { flex: 0 0 auto; color: #6fd8f8; font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .xmon-text { margin-top: 8px; color: #e2e8ed; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xmon-media { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-width: 460px; margin-top: 12px; }
+.xmon-media.n1 { grid-template-columns: 1fr; }
+.xmon-media-item { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 10; border: 1px solid #ffffff14; border-radius: 12px; background: #0b1014; }
+.xmon-media.n1 .xmon-media-item { aspect-ratio: auto; max-height: 360px; }
+.xmon-media.n3 .xmon-media-item:first-child { grid-row: span 2; aspect-ratio: auto; }
+.xmon-media-item img { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter .2s; }
+.xmon-media.n1 .xmon-media-item img { height: auto; max-height: 360px; object-fit: contain; }
+.xmon-media-item.is-hidden img { filter: blur(26px) saturate(.5); transform: scale(1.15); }
+.xmon-media-badge { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: #000000b8; color: #fff; font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.xmon-media-veil { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; text-align: center; background: #00000073; color: #fff; font-size: 12px; line-height: 1.6; }
 .xmon-prediction { display: grid; grid-template-columns: 185px minmax(0, 1fr); gap: 14px; margin: 16px 0 12px; padding: 14px; border: 1px solid #75ddff1d; border-radius: 17px; background: linear-gradient(125deg, #10242e, #0c1217 58%); }
 .xmon-prediction-primary { display: flex; flex-direction: column; justify-content: center; padding-right: 13px; border-right: 1px solid #ffffff0d; }
 .xmon-kicker { color: #78d9f7; font-size: 9px; font-weight: 600; letter-spacing: .13em; }

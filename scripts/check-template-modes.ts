@@ -65,7 +65,11 @@ assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'youtube' }).inclu
 console.log('7 reference layouts: CSS/DOM parity, editable content, invite links, preview isolation, and escaping passed');
 
 const linkCard = renderAlternateViewerHtml({ ...base, templateMode: 'link-card' });
-assert.ok(linkCard.includes('"Tiktok" で開きますか？') && linkCard.includes('window.confirm(msg)'));
+assert.ok(linkCard.includes(`var msg=${JSON.stringify('"Tiktok" で開きますか？')}`) && linkCard.includes('window.confirm(msg)'), 'link card keeps the default confirm wording');
+const linkCardCustom = renderAlternateViewerHtml({ ...base, templateMode: 'link-card', templateSettings: { 'link-card': { dialogText: '</script>公式アプリで開きますか？' } } });
+assert.ok(linkCardCustom.includes('公式アプリで開きますか？'), 'owner-supplied dialog text reaches the published page');
+assert.ok(!linkCardCustom.includes('</script>公式'), 'custom dialog text is escaped, not injected as raw HTML');
+assert.doesNotThrow(() => new Script([...linkCardCustom.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'custom dialog script still parses');
 assert.ok(linkCard.includes('invite=a&code=b'), 'link card preserves the invitation URL in the JavaScript destination');
 assert.ok(linkCard.includes('background:#fff') && !linkCard.includes('background.jpg'), 'link card is a white dialog page without a display image');
 assert.ok(linkCard.includes('/api/visit') && linkCard.includes('window.location.href=window.__linkCardHref'), 'published link card keeps owner/draw destination updates');

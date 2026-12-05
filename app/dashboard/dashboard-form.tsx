@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getDraftImage, putDraftImage, clearDraftImages } from '@/lib/imageDraftDb';
 import { compressToTargetSize } from '@/lib/imageCompress';
 import { generateDestinationUrl } from '@/lib/link-generator';
-import { renderAlternateViewerHtml, defaultTemplateOptions, TEMPLATE_FIELDS, type TemplateMode, type TemplateSettings, type TemplateOptions, type TemplateRow } from '@/lib/template-viewer';
+import { renderAlternateViewerHtml, defaultTemplateOptions, TEMPLATE_FIELDS, LINK_CARD_DEFAULT_DIALOG, LINK_CARD_DIALOG_MAXLEN, type TemplateMode, type TemplateSettings, type TemplateOptions, type TemplateRow } from '@/lib/template-viewer';
 import { PREVIEW_TEXT_TARGETS } from '@/lib/template-preview-editor';
 import { createTikTokEngagementCounts, createXEngagementCounts, formatTikTokCount, likeCountToSlider, parseTikTokCount, sliderToLikeCount } from '@/lib/tiktok-engagement';
 import type { YouTubeEditorVideo } from '@/lib/youtube-trending';
@@ -734,7 +734,7 @@ export function DashboardForm({
       phone.dataset.mode = mode;
       previewCol.dataset.mode = mode;
       iconField.hidden = mode !== 'tiktok';
-      modeFields.hidden = mode === 'tiktok' || mode === 'link-card';
+      modeFields.hidden = mode === 'tiktok';
       clearTimeout(previewTimer);
       if (mode === 'tiktok') return;
       const focusRows = mode === 'youtube' && focusYouTubeRowsOnNextPreview;
@@ -777,11 +777,11 @@ export function DashboardForm({
     function renderModeFields() {
       modeFields.replaceChildren();
       const mode = templateMode.value as TemplateMode;
-      modeFields.hidden = mode === 'tiktok' || mode === 'link-card';
-      if (mode === 'tiktok' || mode === 'link-card') return;
+      modeFields.hidden = mode === 'tiktok';
+      if (mode === 'tiktok') return;
       const options: TemplateOptions = { ...defaultTemplateOptions(mode, modeData()), ...templateSettings[mode] };
       templateSettings[mode] = options;
-      const heading = document.createElement('legend'); heading.className = styles.sec; heading.textContent = '公開ページの内容'; modeFields.append(heading);
+      const heading = document.createElement('legend'); heading.className = styles.sec; heading.textContent = mode === 'link-card' ? '確認ダイアログ' : '公開ページの内容'; modeFields.append(heading);
       function field(label: string, value: string, change: (value: string) => void, multiline = false, placeholder = '') {
         const wrap = document.createElement('label'); wrap.className = styles.field;
         const caption = document.createElement('span'); caption.className = styles.fl; caption.textContent = label;
@@ -796,6 +796,13 @@ export function DashboardForm({
         const input = document.createElement('input'); input.type = 'checkbox'; input.checked = options[key] !== false;
         input.addEventListener('change', () => { options[key] = input.checked; saveState(); syncAlternatePreview(); });
         wrap.append(input, document.createTextNode(label)); modeFields.append(wrap);
+      }
+      if (mode === 'link-card') {
+        field('確認ダイアログの文', options.dialogText ?? '', v => { options.dialogText = v.slice(0, LINK_CARD_DIALOG_MAXLEN); }, false, LINK_CARD_DEFAULT_DIALOG);
+        const hint = document.createElement('p'); hint.className = styles.hint;
+        hint.textContent = `公開ページで「開く」前に表示される、端末標準の確認ダイアログの文です。空欄にすると既定（${LINK_CARD_DEFAULT_DIALOG}）に戻ります。プレビューの「標準ダイアログをプレビュー」で確認できます。`;
+        modeFields.append(hint);
+        return;
       }
       if (mode === 'youtube') {
         const choice = document.createElement('div'); choice.className = styles.inputModeChoice;

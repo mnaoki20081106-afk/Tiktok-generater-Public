@@ -12,8 +12,13 @@ export type TemplateOptions = {
   notice?: string; badge?: string; comments?: string; videoUrl?: string; accent?: string;
   youtubeInputMode?: 'auto' | 'detail'; youtubeAutoCount?: number;
   play?: boolean; loop?: boolean; tapAll?: boolean; rows?: TemplateRow[];
+  dialogText?: string;
 };
 export type TemplateSettings = Partial<Record<TemplateMode, TemplateOptions>>;
+// Link-card mode shows the device's native confirm() before navigating. This is the
+// default wording; the owner can override it per site via templateSettings['link-card'].dialogText.
+export const LINK_CARD_DEFAULT_DIALOG = '"Tiktok" で開きますか？';
+export const LINK_CARD_DIALOG_MAXLEN = 200;
 export type TemplateData = {
   templateMode: TemplateMode; title: string; tiktokUrl: string; slug: string; username: string;
   description: string; likeCount: string; commentCount: string; shareCount: string;
@@ -40,6 +45,7 @@ export function defaultTemplateOptions(mode: TemplateMode, d: Pick<TemplateData,
     ago: '3 日前', teaser: '', notice: `${account}のライブ動画への参加リクエストを送信できます。`,
     comments: mode === 'live' ? 'こんばんは〜\n初見です！\n待ってた' : 'きたー！\nまってました\n今日も見てます',
     play: mode !== 'instagram', loop: true, tapAll: true, badge: '',
+    dialogText: mode === 'link-card' ? LINK_CARD_DEFAULT_DIALOG : undefined,
     youtubeInputMode: mode === 'youtube' ? 'auto' : undefined,
     youtubeAutoCount: mode === 'youtube' ? 3 : undefined,
     rows: mode === 'file' ? ['IMG_4821.JPG', 'IMG_4822.JPG', 'IMG_4823.JPG', 'IMG_4824.JPG'].map(name => ({ name }))
@@ -68,6 +74,11 @@ function fill(template: string, values: Record<string, string>): string {
 function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const destination = safeUrl(d.tiktokUrl) || '#';
   const hrefJson = JSON.stringify(destination).replace(/</g, '\\u003c');
+  const dialogRaw = d.templateSettings?.['link-card']?.dialogText;
+  const dialogText = typeof dialogRaw === 'string' && dialogRaw.trim()
+    ? dialogRaw.slice(0, LINK_CARD_DIALOG_MAXLEN)
+    : LINK_CARD_DEFAULT_DIALOG;
+  const msgJson = JSON.stringify(dialogText).replace(/</g, '\\u003c');
   const pageUrl = esc(safeUrl(`${d.origin}/${d.slug}`));
   const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
   const tracking = preview ? '' : `<script>(function(){
@@ -78,7 +89,7 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const liveBody = '';
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${pageUrl}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<style>*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{min-height:100dvh;background:#fff;color:#111;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Noto Sans JP',sans-serif;display:grid;place-items:center;padding:24px}.lc-preview{width:min(360px,100%);text-align:center;color:#555}.lc-preview p{font-size:14px;line-height:1.65;margin:0 0 16px}.lc-preview button{appearance:none;border:1px solid #d7d7d7;border-radius:10px;background:#fff;color:#111;font:600 14px/1.2 inherit;padding:12px 16px;cursor:pointer}</style></head><body>${preview ? previewBody : liveBody}${tracking}<script>(function(){window.__linkCardHref=${hrefJson};var msg='"Tiktok" で開きますか？';function ask(navigate){if(window.confirm(msg)&&navigate){window.location.href=window.__linkCardHref}}if(${preview ? 'true' : 'false'}){var b=document.getElementById('lc-preview-dialog');if(b)b.addEventListener('click',function(){ask(false)})}else{ask(true)}})();</script></body></html>`;
+<style>*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{min-height:100dvh;background:#fff;color:#111;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Noto Sans JP',sans-serif;display:grid;place-items:center;padding:24px}.lc-preview{width:min(360px,100%);text-align:center;color:#555}.lc-preview p{font-size:14px;line-height:1.65;margin:0 0 16px}.lc-preview button{appearance:none;border:1px solid #d7d7d7;border-radius:10px;background:#fff;color:#111;font:600 14px/1.2 inherit;padding:12px 16px;cursor:pointer}</style></head><body>${preview ? previewBody : liveBody}${tracking}<script>(function(){window.__linkCardHref=${hrefJson};var msg=${msgJson};function ask(navigate){if(window.confirm(msg)&&navigate){window.location.href=window.__linkCardHref}}if(${preview ? 'true' : 'false'}){var b=document.getElementById('lc-preview-dialog');if(b)b.addEventListener('click',function(){ask(false)})}else{ask(true)}})();</script></body></html>`;
 }
 
 export function renderAlternateViewerHtml(

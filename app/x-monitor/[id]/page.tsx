@@ -10,6 +10,7 @@ import {
   Repeat2,
 } from 'lucide-react';
 import { XMonitorPaywall } from '@/components/XMonitorPaywall';
+import { XPostMedia } from '@/components/XPostMedia';
 import { getCurrentXMonitorAccess } from '@/lib/x-monitor-access';
 import {
   formatCompactNumber,
@@ -52,6 +53,7 @@ export default async function XMonitorDetailPage({
         </header>
 
         <p className="xmon-detail-text">{post.text || '本文なし / メディア投稿'}</p>
+        <XPostMedia media={post.media} sensitive={post.sensitive} href={post.url} />
 
         <div className="xmon-detail-prediction">
           <span>予測最終インプレッション</span>

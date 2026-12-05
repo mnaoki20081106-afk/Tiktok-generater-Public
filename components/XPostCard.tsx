@@ -10,6 +10,7 @@ import {
   Repeat2,
   TrendingUp,
 } from 'lucide-react';
+import { XPostMedia } from '@/components/XPostMedia';
 import {
   formatCompactNumber,
   formatRelativeTime,
@@ -53,6 +54,8 @@ export function XPostCard({
         </div>
 
         <p className="xmon-text">{post.text || '本文なし / メディア投稿'}</p>
+
+        <XPostMedia media={post.media} sensitive={post.sensitive} href={post.url} />
 
         <div className="xmon-prediction">
           <div className="xmon-prediction-primary">

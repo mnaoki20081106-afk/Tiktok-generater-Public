@@ -29,6 +29,7 @@ export interface ViewerData {
   origin: string;
   ogpCardType?: 'large' | 'small';
   ogpCardDomain?: string;
+  ogpCardUrl?: string;
 }
 
 /**
@@ -71,6 +72,7 @@ export function siteToViewerData(site: Site, origin: string): ViewerData {
     origin,
     ogpCardType: cd.ogpCardType === 'small' ? 'small' : 'large',
     ogpCardDomain: typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : undefined,
+    ogpCardUrl: typeof cd.ogpCardUrl === 'string' ? cd.ogpCardUrl : undefined,
   };
 }
 

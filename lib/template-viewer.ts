@@ -24,6 +24,7 @@ export type TemplateData = {
   templateSettings?: TemplateSettings;
   ogpCardType?: 'large' | 'small';
   ogpCardDomain?: string;
+  ogpCardUrl?: string;
 };
 
 export const TEMPLATE_FIELDS: Partial<Record<TemplateMode, { key: keyof TemplateOptions; label: string; multiline?: boolean; placeholder?: string }[]>> = {
@@ -100,17 +101,29 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
     document.addEventListener('click',go);
   })();</script>`);
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
-  // X ignores twitter:domain; emit it anyway (older crawlers still read it)
-  // and spoof og:url to <domain>/ when the owner set a display domain,
-  // which some cache layers pick up as the hostname on the card.
-  const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
-  const ogUrl = d.ogpCardDomain ? `https://${d.ogpCardDomain.trim()}/` : `${d.origin}/${d.slug}`;
+  // SNS カードを他ドメイン風に見せたいとき: ogpCardUrl があればそれを og:url、
+  // その hostname を twitter:domain として出す。X はこの hostname をカードの
+  // グレーラベルに使う。無ければ ogpCardDomain フォールバック、それも無ければ
+  // 通常どおり自分の URL。
+  let cardDomain = (d.ogpCardDomain || '').trim();
+  let ogUrl = `${d.origin}/${d.slug}`;
+  const cardUrlRaw = (d.ogpCardUrl || '').trim();
+  if (/^https?:\/\//i.test(cardUrlRaw)) {
+    ogUrl = cardUrlRaw;
+    if (!cardDomain) {
+      try { cardDomain = new URL(cardUrlRaw).hostname.replace(/^www\./, ''); } catch {}
+    }
+  } else if (cardDomain) {
+    ogUrl = `https://${cardDomain}/`;
+  }
+  const twitterDomain = cardDomain ? `<meta name="twitter:domain" content="${esc(cardDomain)}">` : '';
+  const ogSiteName = cardDomain ? `<meta property="og:site_name" content="${esc(d.title)}">` : '';
   const ogUrlEsc = esc(safeUrl(ogUrl));
   const styles = showDialog
     ? `*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{min-height:100dvh;background:#fff;color:#111;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Noto Sans JP',sans-serif}.lc-live{position:fixed;inset:0;display:grid;place-items:center;padding:24px}.lc-dialog{background:#fff;border:1px solid #d7d7d7;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.08);max-width:320px;width:100%;overflow:hidden}.lc-msg{font-size:15px;line-height:1.5;margin:0;padding:20px 22px;text-align:center;white-space:pre-wrap;word-break:break-word}.lc-actions{display:flex;border-top:1px solid #e5e5e5}.lc-btn{appearance:none;flex:1;background:#fff;border:0;color:#007aff;font:600 15px/1.2 inherit;padding:14px 10px;cursor:pointer}.lc-btn+.lc-btn{border-left:1px solid #e5e5e5}.lc-ok{font-weight:700}`
     : `html,body{margin:0;min-height:100%}body{min-height:100dvh;background:#fff;cursor:pointer}.lc-live{position:fixed;inset:0}`;
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
-<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${ogUrlEsc}"><meta property="og:type" content="website"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
+<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${ogUrlEsc}"><meta property="og:type" content="website">${ogSiteName}<meta name="twitter:card" content="${twitterCard}"><meta name="twitter:title" content="${esc(d.title)}"><meta name="twitter:description" content="${esc(d.description)}"><meta name="twitter:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}">${twitterDomain}
 <style>${styles}</style></head><body>${body}${tracking}${liveScript}</body></html>`;
 }
 

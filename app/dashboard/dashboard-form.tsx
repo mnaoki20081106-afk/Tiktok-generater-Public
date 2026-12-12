@@ -991,13 +991,12 @@ export function DashboardForm({
       saveState();
     });
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
-    // cardUrl: 各ブランドのルートページ。Twitterbot をここへ 302 で飛ばすと、
-    // そのページの native OGP (Instagram なら Instagram ロゴ・タイトル "Instagram"・
-    // ドメイン instagram.com) が X カードにそのまま使われる。
+    // ブランド名 (og:site_name) + 画像 + タイトル。gofile.pl と同じ構造で、
+    // og:url は自分のドメインのまま、twitter:domain は出さない。
     const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string; title: string; cardUrl: string }> = {
-      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'instagram.com', title: 'Instagram', cardUrl: 'https://www.instagram.com/' },
-      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'tiktok.com',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/' },
-      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'youtube.com',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/' },
+      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'Instagram', title: 'Instagram', cardUrl: 'https://www.instagram.com/' },
+      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'TikTok',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/' },
+      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/' },
     };
     function syncOgpCardTypeUi() {
       const isSmall = ogpCardTypeInput.value === 'small';
@@ -2134,23 +2133,16 @@ export function DashboardForm({
             </div>
             <div className={styles.field} data-id="ogpCardDomainField" hidden>
               <label className={styles.fl}>
-                表示ドメイン{' '}
-                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(小さいカードの下に出る文字)</span>
+                ブランド名{' '}
+                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(カードに表示されるブランド名)</span>
               </label>
-              <input type="text" data-id="ogpCardDomain" placeholder="例: gofile.io" maxLength={120} />
+              <input type="text" data-id="ogpCardDomain" placeholder="例: Instagram" maxLength={120} />
               <div className={styles.hint}>
-                空欄なら SNS 側が og:url のホスト名を出します。入れた場合は `twitter:domain` として送られます。
+                og:site_name としてカードに埋め込まれます。gofile.pl と同じ構造 (og:url は自分のドメインのまま・twitter:domain は出さない)。上のテンプレートを選ぶと自動で入ります。
               </div>
             </div>
-            <div className={styles.field} data-id="ogpCardUrlField" hidden>
-              <label className={styles.fl}>
-                SNSカード用のURL{' '}
-                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(X/Discord 等のクローラだけに見せる)</span>
-              </label>
-              <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.instagram.com/" maxLength={800} />
-              <div className={styles.hint}>
-                X / Facebook / Discord の OGP クローラだけ、この URL へ 302 で飛ばします。カードのタイトル・画像・ドメインは全部その URL のページから取られます (Instagram を入れたらカードは Instagram 公式の見た目になり、ドメイン欄は <code>instagram.com</code>)。人間は影響を受けず、通常どおり「TikTok Liteの招待リンク」に設定した遷移先へ飛びます。上のテンプレートを選ぶと自動で入ります。空欄なら従来どおり post-link.net のカードが出ます。link-card モード専用。
-              </div>
+            <div className={styles.field} data-id="ogpCardUrlField" hidden style={{ display: 'none' }}>
+              <input type="url" data-id="ogpCardUrl" defaultValue="" />
             </div>
             <div className={styles.field} data-id="ogpImageField">
               <label className={styles.fl}>OGP画像</label>

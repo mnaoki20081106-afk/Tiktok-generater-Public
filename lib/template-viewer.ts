@@ -101,29 +101,18 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
     document.addEventListener('click',go);
   })();</script>`);
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
-  // SNS カードを他ドメイン風に見せたいとき: ogpCardUrl があればそれを og:url、
-  // その hostname を twitter:domain として出す。X はこの hostname をカードの
-  // グレーラベルに使う。無ければ ogpCardDomain フォールバック、それも無ければ
-  // 通常どおり自分の URL。
-  let cardDomain = (d.ogpCardDomain || '').trim();
-  let ogUrl = `${d.origin}/${d.slug}`;
-  const cardUrlRaw = (d.ogpCardUrl || '').trim();
-  if (/^https?:\/\//i.test(cardUrlRaw)) {
-    ogUrl = cardUrlRaw;
-    if (!cardDomain) {
-      try { cardDomain = new URL(cardUrlRaw).hostname.replace(/^www\./, ''); } catch {}
-    }
-  } else if (cardDomain) {
-    ogUrl = `https://${cardDomain}/`;
-  }
-  const twitterDomain = cardDomain ? `<meta name="twitter:domain" content="${esc(cardDomain)}">` : '';
-  const ogSiteName = cardDomain ? `<meta property="og:site_name" content="${esc(d.title)}">` : '';
-  const ogUrlEsc = esc(safeUrl(ogUrl));
+  // gofile.pl と同じ構造にする: og:url は自分のドメインのまま、twitter:domain は出さず、
+  // og:site_name にブランド名 (ユーザが「ブランド名」欄で入力した文字列) を入れる。
+  // X のカードはそれでブランドとして認識する。
+  const brand = (d.ogpCardDomain || '').trim();
+  const ogSiteName = brand ? `<meta property="og:site_name" content="${esc(brand)}">` : '';
+  const ogUrlEsc = esc(safeUrl(`${d.origin}/${d.slug}`));
+  const canonical = `<link rel="canonical" href="${ogUrlEsc}">`;
   const styles = showDialog
     ? `*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{min-height:100dvh;background:#fff;color:#111;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Noto Sans JP',sans-serif}.lc-live{position:fixed;inset:0;display:grid;place-items:center;padding:24px}.lc-dialog{background:#fff;border:1px solid #d7d7d7;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.08);max-width:320px;width:100%;overflow:hidden}.lc-msg{font-size:15px;line-height:1.5;margin:0;padding:20px 22px;text-align:center;white-space:pre-wrap;word-break:break-word}.lc-actions{display:flex;border-top:1px solid #e5e5e5}.lc-btn{appearance:none;flex:1;background:#fff;border:0;color:#007aff;font:600 15px/1.2 inherit;padding:14px 10px;cursor:pointer}.lc-btn+.lc-btn{border-left:1px solid #e5e5e5}.lc-ok{font-weight:700}`
     : `html,body{margin:0;min-height:100%}body{min-height:100dvh;background:#fff;cursor:pointer}.lc-live{position:fixed;inset:0}`;
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
-<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${ogUrlEsc}"><meta property="og:type" content="website">${ogSiteName}<meta name="twitter:card" content="${twitterCard}"><meta name="twitter:title" content="${esc(d.title)}"><meta name="twitter:description" content="${esc(d.description)}"><meta name="twitter:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}">${twitterDomain}
+  return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>${canonical}
+<meta name="description" content="${esc(d.description)}"><meta property="og:type" content="website">${ogSiteName}<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:url" content="${ogUrlEsc}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:image:width" content="300"><meta property="og:image:height" content="300"><meta name="twitter:card" content="${twitterCard}"><meta name="twitter:title" content="${esc(d.title)}"><meta name="twitter:description" content="${esc(d.description)}"><meta name="twitter:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}">
 <style>${styles}</style></head><body>${body}${tracking}${liveScript}</body></html>`;
 }
 

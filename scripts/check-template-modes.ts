@@ -76,9 +76,10 @@ assert.ok(linkCardDialog.includes('公式アプリで開きますか？') && !li
 assert.doesNotThrow(() => new Script([...linkCardDialog.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'dialog script still parses');
 assert.ok(!linkCardDialog.includes("document.addEventListener('click',go)"), 'dialog mode does not navigate on background tap — only the OK button');
 assert.ok(!linkCard.includes('window.confirm') && !linkCardDialog.includes('window.confirm'), 'neither link card mode relies on window.confirm');
-const linkCardDomain = renderAlternateViewerHtml({ ...base, templateMode: 'link-card', ogpCardDomain: 'gofile.io' });
-assert.ok(linkCardDomain.includes('<meta property="og:url" content="https://gofile.io/">'), 'ogpCardDomain overrides og:url so some crawlers show that hostname');
-assert.ok(linkCardDomain.includes('<meta name="twitter:domain" content="gofile.io">'), 'ogpCardDomain also emits the legacy twitter:domain hint');
+const linkCardBrand = renderAlternateViewerHtml({ ...base, templateMode: 'link-card', ogpCardDomain: 'Instagram' });
+assert.ok(linkCardBrand.includes('<meta property="og:site_name" content="Instagram">'), 'ogpCardDomain is emitted as og:site_name (gofile.pl-style brand label)');
+assert.ok(!linkCardBrand.includes('twitter:domain'), 'twitter:domain is no longer emitted — X cross-checks it and refuses the card');
+assert.ok(linkCardBrand.includes(`<meta property="og:url" content="${base.origin}/${base.slug}">`), 'og:url stays on our own domain so X does not detect cross-origin spoofing');
 const linkCardPreview = renderAlternateViewerHtml({ ...base, templateMode: 'link-card' }, { preview: true, editorToken: 'link-card-preview' });
 assert.ok(!linkCardPreview.includes('/api/visit'), 'preview page never calls /api/visit');
 assert.ok(!linkCardPreview.includes("document.addEventListener('click',go)"), 'preview page never navigates on tap');

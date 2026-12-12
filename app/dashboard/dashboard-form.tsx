@@ -140,6 +140,7 @@ export function DashboardForm({
     const ogpCardTypeInput = $<HTMLSelectElement>('ogpCardType');
     const ogpCardDomainInput = $<HTMLInputElement>('ogpCardDomain');
     const ogpCardDomainField = $('ogpCardDomainField');
+    const ogpCardPresetField = $('ogpCardPresetField');
     const ogpImageField = $('ogpImageField');
     const deployBtn = $<HTMLButtonElement>('deployBtn');
     const missingWarning = $('missingWarning');
@@ -972,9 +973,15 @@ export function DashboardForm({
       saveState();
     });
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
+    const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string }> = {
+      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'instagram.com' },
+      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'tiktok.com' },
+      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'youtube.com' },
+    };
     function syncOgpCardTypeUi() {
       const isSmall = ogpCardTypeInput.value === 'small';
       ogpCardDomainField.hidden = !isSmall;
+      ogpCardPresetField.hidden = !isSmall;
       // どちらのモードでも画像は必須(大きいカードはそのまま表示、小さいカードは左のサムネに使う)
       ogpImageField.hidden = false;
     }
@@ -983,6 +990,26 @@ export function DashboardForm({
       saveState();
     });
     ogpCardDomainInput.addEventListener('input', () => { saveState(); });
+    // ===== 小さいカードのテンプレート (Instagram / TikTok / YouTube) =====
+    async function applyOgpPreset(key: string) {
+      const p = OGP_PRESETS[key];
+      if (!p) return;
+      const res = await fetch(p.file);
+      if (!res.ok) return;
+      const blob = new Blob([await res.arrayBuffer()], { type: p.mime });
+      state.ogp = { kind: 'new', blob };
+      await putDraftImage(scopeKey, 'ogp', blob);
+      const span = ogpLabel.querySelector('span');
+      if (span) span.textContent = `テンプレート: ${key.charAt(0).toUpperCase() + key.slice(1)}`;
+      ogpLabel.classList.add(styles.selected);
+      ogpCardDomainInput.value = p.domain;
+      await runOgpCheck();
+      saveState();
+      check();
+    }
+    ogpCardPresetField.querySelectorAll('[data-ogp-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => { applyOgpPreset((btn as HTMLElement).dataset.ogpPreset || ''); });
+    });
     floatLater.addEventListener('click', (event) => {
       event.stopPropagation();
       floatToggle.checked = false;
@@ -2070,6 +2097,26 @@ export function DashboardForm({
                 <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSシェア時のタイトル)</span>
               </label>
               <input type="text" data-id="ogpTitle" placeholder="例: 俺の動画見て / ickP2b4K・Gofile" />
+            </div>
+            <div className={styles.field} data-id="ogpCardPresetField" hidden>
+              <label className={styles.fl}>
+                テンプレート{' '}
+                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(ワンタップで画像とドメインを入れる)</span>
+              </label>
+              <div className={styles.ogpPresetRow}>
+                <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="instagram">
+                  <img src="/ogp-presets/instagram.jpg" alt="" />
+                  <span>Instagram</span>
+                </button>
+                <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="tiktok">
+                  <img src="/ogp-presets/tiktok.png" alt="" />
+                  <span>TikTok</span>
+                </button>
+                <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="youtube">
+                  <img src="/ogp-presets/youtube.jpg" alt="" />
+                  <span>YouTube</span>
+                </button>
+              </div>
             </div>
             <div className={styles.field} data-id="ogpCardDomainField" hidden>
               <label className={styles.fl}>

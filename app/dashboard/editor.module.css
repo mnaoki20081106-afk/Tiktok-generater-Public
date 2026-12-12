@@ -1020,6 +1020,38 @@
   color: rgba(255, 255, 255, .3);
   line-height: 1.6;
 }
+.ogpPresetRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ogpPresetBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  background: #1a1a1a;
+  border: 1.5px dashed rgba(255, 255, 255, .15);
+  border-radius: 10px;
+  cursor: pointer;
+  color: rgba(255, 255, 255, .7);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color .2s, background .2s, color .2s;
+}
+.ogpPresetBtn:hover {
+  border-color: rgba(255, 255, 255, .35);
+  background: #222;
+  color: #fff;
+}
+.ogpPresetBtn img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #000;
+}
 .fileBtn {
   display: flex;
   align-items: center;

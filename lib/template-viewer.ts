@@ -108,24 +108,24 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const ogUrlEsc = esc(safeUrl(`${d.origin}/${d.slug}`));
   const canonical = `<link rel="canonical" href="${ogUrlEsc}">`;
   const styles = showDialog
+    // iOS 26 のシステムアラートを実機スクショ (393pt 幅, @3x) から実測して再現:
+    // 左右余白 20pt / 角丸 19pt / 区切り線なし / 本文は左寄せ 17pt /
+    // ボタンは右寄せのテキストのみ (開く だけ semibold) / 背景 #F2F2F6・#1C1C1E。
     ? `*{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
-body{min-height:100dvh;background:#fff;color:#000;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Noto Sans JP',sans-serif;-webkit-font-smoothing:antialiased}
-.lc-live{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.22)}
-.lc-dialog{width:min(86vw,310px);background:rgba(246,246,246,.92);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-radius:14px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.28)}
-.lc-msg{margin:0;padding:19px 16px;font-size:15.5px;line-height:1.35;text-align:center;color:#000;white-space:pre-wrap;word-break:break-word}
-.lc-actions{display:flex;border-top:.5px solid rgba(60,60,67,.36)}
-.lc-btn{appearance:none;-webkit-appearance:none;flex:1;background:transparent;border:0;color:#007aff;font:400 17px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:11px 8px;cursor:pointer}
-.lc-btn+.lc-btn{border-left:.5px solid rgba(60,60,67,.36)}
+body{min-height:100dvh;background:#fff;color:#000;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+.lc-live{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:0 20px 6vh;background:rgba(0,0,0,.4)}
+.lc-dialog{width:100%;max-width:353px;background:#f2f2f6;border-radius:19px;box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 10px 36px rgba(0,0,0,.2);padding:15px 0 7px}
+.lc-msg{margin:0;padding:0 21px;font-size:17px;line-height:22px;font-weight:400;letter-spacing:-.2px;text-align:left;color:#000;white-space:pre-wrap;word-break:break-word}
+.lc-actions{display:flex;justify-content:flex-end;gap:20px;margin-top:15px;padding:0 20px}
+.lc-btn{appearance:none;-webkit-appearance:none;background:transparent;border:0;margin:0;padding:8px 0;color:#3b86f6;font:400 17px/22px -apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;letter-spacing:-.2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lc-btn:active{opacity:.5}
 .lc-ok{font-weight:600}
 @media (prefers-color-scheme:dark){
 body{background:#000;color:#fff}
-.lc-live{background:rgba(0,0,0,.5)}
-.lc-dialog{background:rgba(40,40,40,.82)}
+.lc-dialog{background:#1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.3),0 10px 36px rgba(0,0,0,.5)}
 .lc-msg{color:#fff}
-.lc-actions{border-top-color:rgba(84,84,88,.65)}
-.lc-btn{color:#0a84ff}
-.lc-btn+.lc-btn{border-left-color:rgba(84,84,88,.65)}
+.lc-btn{color:#5a91f7}
 }`
     : `html,body{margin:0;min-height:100%}body{min-height:100dvh;background:#fff;cursor:pointer}.lc-live{position:fixed;inset:0}`;
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>${canonical}

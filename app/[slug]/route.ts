@@ -46,14 +46,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const destinationUrl = await resolveDestinationUrl(site, { deviceId, ipHash, userId: visitorUserId });
 
   const userAgent = request.headers.get('user-agent');
-  const templateMode = (site.content_data as { templateMode?: string } | null)?.templateMode;
-
-  // link-card モードでは、OGPクローラだけ最終遷移先へ 302 で素通しする。
-  // これで X / Facebook / Discord 等のカードは、遷移先サイトの OGP(タイトル・画像・ドメイン)を
-  // そのまま拾う。人間のアクセスは今まで通り白いページ(or ダイアログ)を描画する。
-  if (templateMode === 'link-card' && isOgpCrawler(userAgent) && /^https?:\/\//i.test(destinationUrl)) {
-    return Response.redirect(destinationUrl, 302);
-  }
 
   // PV/UU集計用の記録はレスポンス送信をブロックしないよう、応答後に実行する
   after(() => recordPageView(supabase, site.id, deviceId, userAgent));
@@ -65,10 +57,4 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   return new Response(html, {
     headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-cache' },
   });
-}
-
-// SNS/メッセンジャ各社のOGPクローラUA。これらに該当した時だけ 302 で素通す。
-const OGP_CRAWLER_UA = /Twitterbot|facebookexternalhit|Facebot|Discordbot|TelegramBot|LinkedInBot|Slackbot-LinkExpanding|Slackbot|WhatsApp|Pinterestbot|SkypeUriPreview|LineBotWebhook|MetaInspector|YandexBot|Googlebot|bingbot|redditbot|Applebot|Embedly|iframely|vkShare|W3C_Validator|Mastodon/i;
-function isOgpCrawler(ua: string | null): boolean {
-  return !!ua && OGP_CRAWLER_UA.test(ua);
 }

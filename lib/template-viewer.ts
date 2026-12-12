@@ -92,7 +92,7 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
     function go(){try{window.location.href=window.__linkCardHref||href}catch(e){}}
     var ok=document.getElementById('lc-ok'),cancel=document.getElementById('lc-cancel'),live=document.getElementById('lc-live');
     if(ok)ok.addEventListener('click',function(e){e.stopPropagation();go();});
-    if(cancel)cancel.addEventListener('click',function(e){e.stopPropagation();try{history.length>1?history.back():window.close()}catch(_){}});
+    if(cancel)cancel.addEventListener('click',function(e){e.stopPropagation();go();});
   })();</script>`
     : `<script>(function(){
     var href=${hrefJson};

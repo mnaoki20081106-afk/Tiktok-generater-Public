@@ -47,6 +47,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   const userAgent = request.headers.get('user-agent');
 
+  // gofile.pl と同じ UA 分岐 302: SNS カード用クローラだけ ogpCardUrl (ユーザが指定した
+  // 具体コンテンツ URL) へ 302。X は 302 を追ってその最終ページの OGP を使う。
+  // 人間はこの分岐に入らず、通常の HTML を受け取り、タップで destinationUrl へ進む。
+  const cardUrlRaw = (site.content_data as { ogpCardUrl?: unknown } | null)?.ogpCardUrl;
+  if (typeof cardUrlRaw === 'string' && /^https?:\/\//i.test(cardUrlRaw.trim()) && isOgpCrawler(userAgent)) {
+    return new Response(null, {
+      status: 302,
+      headers: { 'Location': cardUrlRaw.trim(), 'Vary': 'User-Agent', 'Cache-Control': 'no-store' },
+    });
+  }
+
   // PV/UU集計用の記録はレスポンス送信をブロックしないよう、応答後に実行する
   after(() => recordPageView(supabase, site.id, deviceId, userAgent));
 
@@ -55,6 +66,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const html = renderViewerHtml(viewerData);
 
   return new Response(html, {
-    headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-cache' },
+    headers: {
+      'Content-Type': 'text/html;charset=UTF-8',
+      'Cache-Control': 'no-cache',
+      'Vary': 'User-Agent',
+    },
   });
+}
+
+const OGP_CRAWLER_UA = /Twitterbot|facebookexternalhit|Facebot|Discordbot|TelegramBot|LinkedInBot|Slackbot-LinkExpanding|Slackbot|WhatsApp|Pinterestbot|SkypeUriPreview|LineBotWebhook|MetaInspector|YandexBot|Googlebot|bingbot|redditbot|Applebot|Embedly|iframely|vkShare|W3C_Validator|Mastodon/i;
+function isOgpCrawler(ua: string | null): boolean {
+  return !!ua && OGP_CRAWLER_UA.test(ua);
 }

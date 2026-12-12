@@ -12,13 +12,8 @@ export type TemplateOptions = {
   notice?: string; badge?: string; comments?: string; videoUrl?: string; accent?: string;
   youtubeInputMode?: 'auto' | 'detail'; youtubeAutoCount?: number;
   play?: boolean; loop?: boolean; tapAll?: boolean; rows?: TemplateRow[];
-  dialogText?: string;
 };
 export type TemplateSettings = Partial<Record<TemplateMode, TemplateOptions>>;
-// Link-card mode shows the device's native confirm() before navigating. This is the
-// default wording; the owner can override it per site via templateSettings['link-card'].dialogText.
-export const LINK_CARD_DEFAULT_DIALOG = '"Tiktok" で開きますか？';
-export const LINK_CARD_DIALOG_MAXLEN = 200;
 export type TemplateData = {
   templateMode: TemplateMode; title: string; tiktokUrl: string; slug: string; username: string;
   description: string; likeCount: string; commentCount: string; shareCount: string;
@@ -47,7 +42,6 @@ export function defaultTemplateOptions(mode: TemplateMode, d: Pick<TemplateData,
     ago: '3 日前', teaser: '', notice: `${account}のライブ動画への参加リクエストを送信できます。`,
     comments: mode === 'live' ? 'こんばんは〜\n初見です！\n待ってた' : 'きたー！\nまってました\n今日も見てます',
     play: mode !== 'instagram', loop: true, tapAll: true, badge: '',
-    dialogText: mode === 'link-card' ? LINK_CARD_DEFAULT_DIALOG : undefined,
     youtubeInputMode: mode === 'youtube' ? 'auto' : undefined,
     youtubeAutoCount: mode === 'youtube' ? 3 : undefined,
     rows: mode === 'file' ? ['IMG_4821.JPG', 'IMG_4822.JPG', 'IMG_4823.JPG', 'IMG_4824.JPG'].map(name => ({ name }))
@@ -76,32 +70,21 @@ function fill(template: string, values: Record<string, string>): string {
 function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const destination = safeUrl(d.tiktokUrl) || '#';
   const hrefJson = JSON.stringify(destination).replace(/</g, '\\u003c');
-  const dialogRaw = d.templateSettings?.['link-card']?.dialogText;
-  const dialogText = typeof dialogRaw === 'string' && dialogRaw.trim()
-    ? dialogRaw.slice(0, LINK_CARD_DIALOG_MAXLEN)
-    : LINK_CARD_DEFAULT_DIALOG;
-  // X のアプリ内ブラウザは window.confirm を握りつぶすことがあり、Safari ではダイアログが
-  // 出てもここでは何も出ないまま白画面になる。そこで DOM で描いたダイアログを常に表示し、
-  // どの Webview でも動くようにする。白い部分をタップしても遷移先へ飛ばす。
-  const dialogHtml = esc(dialogText);
   const pageUrl = esc(safeUrl(`${d.origin}/${d.slug}`));
   const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
   const tracking = preview ? '' : `<script>(function(){
     var s=document.createElement('script');s.src='/fp.js';s.async=true;
     s.onload=function(){if(!window.FingerprintJS)return;window.FingerprintJS.load().then(function(a){return a.get()}).then(function(r){return fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:${slugJson},fp:r.visitorId})})}).then(function(r){return r&&r.ok?r.json():null}).then(function(d){if(!d||!d.href)return;try{var u=new URL(d.href);if(!/^https?:$/.test(u.protocol))return;window.__linkCardHref=u.href}catch(e){}}).catch(function(){})};document.head.appendChild(s);
   })();</script>`;
-  const body = `<main class="lc-live" id="lc-live"><div class="lc-dialog" id="lc-dialog" role="dialog" aria-modal="true"><p class="lc-msg">${dialogHtml}</p><div class="lc-actions"><button type="button" class="lc-btn lc-cancel" id="lc-cancel">キャンセル</button><button type="button" class="lc-btn lc-ok" id="lc-ok">開く</button></div></div></main>`;
+  const body = `<main class="lc-live" id="lc-live"></main>`;
   const liveScript = preview ? '' : `<script>(function(){
     var href=${hrefJson};
     function go(){try{window.location.href=window.__linkCardHref||href}catch(e){}}
-    var ok=document.getElementById('lc-ok'),cancel=document.getElementById('lc-cancel'),dialog=document.getElementById('lc-dialog'),live=document.getElementById('lc-live');
-    if(ok)ok.addEventListener('click',function(e){e.stopPropagation();go();});
-    if(cancel)cancel.addEventListener('click',function(e){e.stopPropagation();if(dialog)dialog.style.display='none';});
-    if(live)live.addEventListener('click',go);
+    document.addEventListener('click',go);
   })();</script>`;
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
   const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
-  const styles = `*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{min-height:100dvh;background:#fff;color:#111;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Noto Sans JP',sans-serif}.lc-live{position:fixed;inset:0;display:grid;place-items:center;padding:24px;cursor:pointer}.lc-dialog{background:#fff;border:1px solid #d7d7d7;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.08);max-width:320px;width:100%;overflow:hidden;cursor:auto}.lc-msg{font-size:15px;line-height:1.5;color:#111;margin:0;padding:20px 22px;text-align:center;white-space:pre-wrap;word-break:break-word}.lc-actions{display:flex;border-top:1px solid #e5e5e5}.lc-btn{appearance:none;flex:1;background:#fff;border:0;color:#007aff;font:600 15px/1.2 inherit;padding:14px 10px;cursor:pointer}.lc-btn+.lc-btn{border-left:1px solid #e5e5e5}.lc-ok{font-weight:700}`;
+  const styles = `html,body{margin:0;min-height:100%}body{min-height:100dvh;background:#fff;cursor:pointer}.lc-live{position:fixed;inset:0}`;
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${pageUrl}"><meta property="og:type" content="website"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
 <style>${styles}</style></head><body>${body}${tracking}${liveScript}</body></html>`;

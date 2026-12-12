@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getDraftImage, putDraftImage, clearDraftImages } from '@/lib/imageDraftDb';
 import { compressToTargetSize } from '@/lib/imageCompress';
 import { generateDestinationUrl } from '@/lib/link-generator';
-import { renderAlternateViewerHtml, defaultTemplateOptions, TEMPLATE_FIELDS, LINK_CARD_DEFAULT_DIALOG, LINK_CARD_DIALOG_MAXLEN, type TemplateMode, type TemplateSettings, type TemplateOptions, type TemplateRow } from '@/lib/template-viewer';
+import { renderAlternateViewerHtml, defaultTemplateOptions, TEMPLATE_FIELDS, type TemplateMode, type TemplateSettings, type TemplateOptions, type TemplateRow } from '@/lib/template-viewer';
 import { PREVIEW_TEXT_TARGETS } from '@/lib/template-preview-editor';
 import { createTikTokEngagementCounts, createXEngagementCounts, formatTikTokCount, likeCountToSlider, parseTikTokCount, sliderToLikeCount } from '@/lib/tiktok-engagement';
 import type { YouTubeEditorVideo } from '@/lib/youtube-trending';
@@ -789,7 +789,7 @@ export function DashboardForm({
       if (mode === 'tiktok') return;
       const options: TemplateOptions = { ...defaultTemplateOptions(mode, modeData()), ...templateSettings[mode] };
       templateSettings[mode] = options;
-      const heading = document.createElement('legend'); heading.className = styles.sec; heading.textContent = mode === 'link-card' ? '確認ダイアログ' : '公開ページの内容'; modeFields.append(heading);
+      const heading = document.createElement('legend'); heading.className = styles.sec; heading.textContent = mode === 'link-card' ? 'リンクカード' : '公開ページの内容'; modeFields.append(heading);
       function field(label: string, value: string, change: (value: string) => void, multiline = false, placeholder = '') {
         const wrap = document.createElement('label'); wrap.className = styles.field;
         const caption = document.createElement('span'); caption.className = styles.fl; caption.textContent = label;
@@ -806,9 +806,8 @@ export function DashboardForm({
         wrap.append(input, document.createTextNode(label)); modeFields.append(wrap);
       }
       if (mode === 'link-card') {
-        field('確認ダイアログの文', options.dialogText ?? '', v => { options.dialogText = v.slice(0, LINK_CARD_DIALOG_MAXLEN); }, false, LINK_CARD_DEFAULT_DIALOG);
         const hint = document.createElement('p'); hint.className = styles.hint;
-        hint.textContent = `公開ページで「開く」前に表示される、端末標準の確認ダイアログの文です。空欄にすると既定（${LINK_CARD_DEFAULT_DIALOG}）に戻ります。プレビューの「標準ダイアログをプレビュー」で確認できます。`;
+        hint.textContent = '公開ページは真っ白なページとして表示され、どこかをタップするとリダイレクト先の URL に遷移します。追加で設定する項目はありません。';
         modeFields.append(hint);
         return;
       }
@@ -1244,7 +1243,7 @@ export function DashboardForm({
     });
 
     // ===== 必須項目チェック =====
-    /* リンクカードは白い確認ダイアログだけを表示するため背景画像を使わない。
+    /* リンクカードは白い遷移ページだけを表示するため背景画像を使わない。
        OGP画像はSNS上のリンクカード表示に使うので、どのモードでも必須。 */
     type RequiredField = { test: () => boolean; label: string; el: () => HTMLElement; when?: () => boolean };
     const ALL_FIELDS: RequiredField[] = [

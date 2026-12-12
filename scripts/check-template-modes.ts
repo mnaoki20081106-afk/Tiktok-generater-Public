@@ -65,21 +65,14 @@ assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'youtube' }).inclu
 console.log('7 reference layouts: CSS/DOM parity, editable content, invite links, preview isolation, and escaping passed');
 
 const linkCard = renderAlternateViewerHtml({ ...base, templateMode: 'link-card' });
-assert.ok(linkCard.includes('Tiktok&quot; で開きますか？') && linkCard.includes('id="lc-dialog"'), 'link card renders the in-DOM dialog with the default wording');
-assert.ok(linkCard.includes('id="lc-ok"') && linkCard.includes('id="lc-cancel"'), 'link card dialog exposes OK / cancel buttons');
-const linkCardCustom = renderAlternateViewerHtml({ ...base, templateMode: 'link-card', templateSettings: { 'link-card': { dialogText: '</script>公式アプリで開きますか？' } } });
-assert.ok(linkCardCustom.includes('公式アプリで開きますか？'), 'owner-supplied dialog text reaches the published page');
-assert.ok(!linkCardCustom.includes('</script>公式'), 'custom dialog text is escaped, not injected as raw HTML');
-assert.doesNotThrow(() => new Script([...linkCardCustom.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'custom dialog script still parses');
 assert.ok(linkCard.includes('invite=a&code=b'), 'link card preserves the invitation URL in the JavaScript destination');
-assert.ok(linkCard.includes('background:#fff') && !linkCard.includes('background.jpg'), 'link card is a white dialog page without a display image');
+assert.ok(linkCard.includes('background:#fff') && !linkCard.includes('background.jpg'), 'link card is a plain white page without a display image');
 assert.ok(linkCard.includes('/api/visit') && linkCard.includes('window.location.href=window.__linkCardHref'), 'published link card keeps owner/draw destination updates');
-assert.ok(linkCard.includes("live.addEventListener('click',go)"), 'tapping the white backdrop also navigates');
-assert.ok(!linkCard.includes('window.confirm'), 'link card no longer relies on window.confirm, which X in-app browser swallows');
+assert.ok(linkCard.includes("document.addEventListener('click',go)"), 'tapping anywhere on the white page navigates');
+assert.ok(!linkCard.includes('window.confirm') && !linkCard.includes('lc-dialog'), 'link card has no dialog, native or HTML — it is a blank tap-to-open page');
 const linkCardPreview = renderAlternateViewerHtml({ ...base, templateMode: 'link-card' }, { preview: true, editorToken: 'link-card-preview' });
 assert.ok(!linkCardPreview.includes('/api/visit'), 'preview page never calls /api/visit');
-assert.ok(linkCardPreview.includes('id="lc-dialog"'), 'preview still shows the dialog so the owner can see it');
-assert.ok(!linkCardPreview.includes("live.addEventListener('click',go)"), 'preview page never navigates on tap');
+assert.ok(!linkCardPreview.includes("document.addEventListener('click',go)"), 'preview page never navigates on tap');
 assert.doesNotThrow(() => new Script([...linkCard.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1]));
 
 for (const templateMode of modes) {

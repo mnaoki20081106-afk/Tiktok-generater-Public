@@ -34,6 +34,16 @@ export interface SiteContentData {
    * 未設定なら twitter:domain を出さず、SNS 側は og:url のホスト名を使う。
    */
   ogpCardDomain?: string;
+  /**
+   * SNS(X/Facebook/Discord/Line 等) の OGP クローラだけに見せる URL。
+   * クローラ判定された時だけ、ここに書いた URL へ 302 する。カードのタイトル/画像/
+   * ドメインはその URL のページの OGP が使われる(例: tiktok.com/@tiktok を入れると
+   * カードは TikTok 公式の見た目・ドメイン表示になる)。
+   * 人間は影響を受けず、常に tiktokUrl (遷移先) へ進む。
+   * 注意: 対象URLが twitter:card を返さないと X はカードを描画しない。
+   * Instagram は検証済みで全URLがクローラをブロックするため使えない(空のまま)。
+   */
+  ogpCardUrl?: string;
   images?: {
     background?: string;
     ogpImage?: string;

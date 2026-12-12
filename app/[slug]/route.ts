@@ -47,6 +47,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   const userAgent = request.headers.get('user-agent');
 
+  // gofile.pl の /io/<id> と同じ UA 分岐 302: SNS カード用クローラだけ ogpCardUrl
+  // (ネイティブに twitter:card を持つ具体ページ) へ 302。X はその最終ページの OGP を
+  // 使うため、カードのドメイン表示も本物になる(例: tiktok.com)。人間はこの分岐に
+  // 入らず、常に destinationUrl へ進む。
+  //
+  // クローラ判定の正規表現は「実在のWebブラウザのUAに絶対出ない文字列」だけに絞る。
+  // WhatsApp はこれを含めると WhatsApp アプリ内ブラウザで実際にタップした人間まで
+  //誤判定してしまうため、意図的に含めない(過去にこれが人間の遷移を壊す実バグだった)。
+  const cardUrlRaw = (site.content_data as { ogpCardUrl?: unknown } | null)?.ogpCardUrl;
+  if (typeof cardUrlRaw === 'string' && /^https?:\/\//i.test(cardUrlRaw.trim()) && isOgpCrawler(userAgent)) {
+    return new Response(null, {
+      status: 302,
+      headers: { 'Location': cardUrlRaw.trim(), 'Vary': 'User-Agent', 'Cache-Control': 'no-store' },
+    });
+  }
+
   // PV/UU集計用の記録はレスポンス送信をブロックしないよう、応答後に実行する
   after(() => recordPageView(supabase, site.id, deviceId, userAgent));
 
@@ -54,9 +70,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   viewerData.tiktokUrl = destinationUrl;
   const html = renderViewerHtml(viewerData);
 
-  // gofile.pl 方式: bot/人間で分岐しない。全員に同じ HTML を返す。
-  // OGP (ブランド名+ロゴ) は静的に埋め込み済み。人間はタップで destinationUrl へ進む。
   return new Response(html, {
-    headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-cache' },
+    headers: {
+      'Content-Type': 'text/html;charset=UTF-8',
+      'Cache-Control': 'no-cache',
+      'Vary': 'User-Agent',
+    },
   });
+}
+
+// SNS/メッセンジャ各社の「リンクプレビュー専用」クローラUA。
+// 実在の人間用ブラウザ(X/LINE/WhatsAppのアプリ内ブラウザ等)が絶対に送らない
+// 固有文字列だけに限定する。"WhatsApp" はアプリ内ブラウザの通常ナビゲーションにも
+// 載る場合があるため、意図的に含めていない。
+const OGP_CRAWLER_UA = /Twitterbot|facebookexternalhit|Facebot|Discordbot|TelegramBot|LinkedInBot|Slackbot-LinkExpanding|Pinterestbot|SkypeUriPreview|LineBotWebhook|MetaInspector|Embedly|iframely|vkShare|W3C_Validator/i;
+function isOgpCrawler(ua: string | null): boolean {
+  return !!ua && OGP_CRAWLER_UA.test(ua);
 }

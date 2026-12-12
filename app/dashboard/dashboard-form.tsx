@@ -138,6 +138,7 @@ export function DashboardForm({
     const ogpCardTypeInput = $<HTMLSelectElement>('ogpCardType');
     const ogpCardDomainInput = $<HTMLInputElement>('ogpCardDomain');
     const ogpCardDomainField = $('ogpCardDomainField');
+    const ogpCardPresetField = $('ogpCardPresetField');
     const ogpImageField = $('ogpImageField');
     const deployBtn = $<HTMLButtonElement>('deployBtn');
     const missingWarning = $('missingWarning');
@@ -2072,6 +2073,26 @@ export function DashboardForm({
                 <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSシェア時のタイトル)</span>
               </label>
               <input type="text" data-id="ogpTitle" placeholder="例: 俺の動画見て / ickP2b4K・Gofile" />
+            </div>
+            <div className={styles.field} data-id="ogpCardPresetField" hidden>
+              <label className={styles.fl}>
+                テンプレート{' '}
+                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(ワンタップで画像とドメインを入れる)</span>
+              </label>
+              <div className={styles.ogpPresetRow}>
+                <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="instagram">
+                  <img src="/ogp-presets/instagram.jpg" alt="" />
+                  <span>Instagram</span>
+                </button>
+                <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="tiktok">
+                  <img src="/ogp-presets/tiktok.png" alt="" />
+                  <span>TikTok</span>
+                </button>
+                <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="youtube">
+                  <img src="/ogp-presets/youtube.jpg" alt="" />
+                  <span>YouTube</span>
+                </button>
+              </div>
             </div>
             <div className={styles.field} data-id="ogpCardDomainField" hidden>
               <label className={styles.fl}>

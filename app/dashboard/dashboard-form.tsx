@@ -966,10 +966,10 @@ export function DashboardForm({
       saveState();
     });
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
-    const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string }> = {
-      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'instagram.com' },
-      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'tiktok.com' },
-      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'youtube.com' },
+    const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string; title: string }> = {
+      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'instagram.com', title: 'Instagram' },
+      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'tiktok.com',    title: 'TikTok' },
+      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'youtube.com',   title: 'YouTube' },
     };
     function syncOgpCardTypeUi() {
       const isSmall = ogpCardTypeInput.value === 'small';
@@ -996,6 +996,7 @@ export function DashboardForm({
       if (span) span.textContent = `テンプレート: ${key.charAt(0).toUpperCase() + key.slice(1)}`;
       ogpLabel.classList.add(styles.selected);
       ogpCardDomainInput.value = p.domain;
+      ogpTitleInput.value = p.title;
       await runOgpCheck();
       saveState();
       check();

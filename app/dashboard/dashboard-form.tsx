@@ -43,7 +43,6 @@ type DraftJson = {
   floatToggle: boolean;
   ogpCardType?: 'large' | 'small';
   ogpCardDomain?: string;
-  ogpCardUrl?: string;
   bgTransform: { zoom: number; offsetX: number; offsetY: number } | null;
   existingUrls: { background?: string; avatar?: string; ogp?: string; icon?: string };
 };
@@ -140,8 +139,6 @@ export function DashboardForm({
     const ogpCardDomainInput = $<HTMLInputElement>('ogpCardDomain');
     const ogpCardDomainField = $('ogpCardDomainField');
     const ogpCardPresetField = $('ogpCardPresetField');
-    const ogpCardUrlInput = $<HTMLInputElement>('ogpCardUrl');
-    const ogpCardUrlField = $('ogpCardUrlField');
     const ogpImageField = $('ogpImageField');
     const deployBtn = $<HTMLButtonElement>('deployBtn');
     const missingWarning = $('missingWarning');
@@ -225,7 +222,6 @@ export function DashboardForm({
         floatToggle: floatToggle.checked,
         ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
         ogpCardDomain: ogpCardDomainInput.value,
-        ogpCardUrl: ogpCardUrlInput.value,
         bgTransform:
           state.bg?.kind === 'new'
             ? { zoom: bgTransform.zoom, offsetX: bgTransform.offsetX, offsetY: bgTransform.offsetY }
@@ -982,7 +978,7 @@ export function DashboardForm({
       }
     }
     templateMode.addEventListener('change', () => {
-      syncModeCards(); renderModeFields(); syncAlternatePreview(); syncOgpCardUrlUi(); saveState(); check();
+      syncModeCards(); renderModeFields(); syncAlternatePreview(); saveState(); check();
     });
 
     // ===== 誘導ダイアログのプレビュー表示切り替え =====
@@ -1003,12 +999,6 @@ export function DashboardForm({
       // どちらのモードでも画像は必須(大きいカードはそのまま表示、小さいカードは左のサムネに使う)
       ogpImageField.hidden = false;
     }
-    // SNS カード用の URL 入力欄は link-card モードの時だけ出す。
-    // 空欄なら tiktokUrl と同じ扱い、入力されていれば OGP クローラだけそこへ 302 で飛ばす。
-    function syncOgpCardUrlUi() {
-      ogpCardUrlField.hidden = templateMode.value !== 'link-card';
-    }
-    ogpCardUrlInput.addEventListener('input', () => { saveState(); });
     ogpCardTypeInput.addEventListener('change', () => {
       syncOgpCardTypeUi();
       saveState();
@@ -1436,7 +1426,6 @@ export function DashboardForm({
               pageIndicatorCount: piCount.value.trim() || '3',
               ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
               ogpCardDomain: ogpCardDomainInput.value.trim() || undefined,
-              ogpCardUrl: ogpCardUrlInput.value.trim() || undefined,
               images: {
                 background: backgroundUrl ?? undefined,
                 ogpImage: ogpUrl ?? undefined,
@@ -1508,9 +1497,7 @@ export function DashboardForm({
       floatPreview.classList.toggle(styles.visible, floatToggle.checked);
       ogpCardTypeInput.value = (saved?.ogpCardType ?? (cd.ogpCardType === 'small' ? 'small' : 'large')) === 'small' ? 'small' : 'large';
       ogpCardDomainInput.value = saved?.ogpCardDomain ?? (typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : '');
-      ogpCardUrlInput.value = saved?.ogpCardUrl ?? (typeof cd.ogpCardUrl === 'string' ? cd.ogpCardUrl : '');
       syncOgpCardTypeUi();
-      syncOgpCardUrlUi();
       renderDesc();
       renderModeFields();
       syncAlternatePreview();
@@ -2137,16 +2124,6 @@ export function DashboardForm({
               <input type="text" data-id="ogpCardDomain" placeholder="例: gofile.io" maxLength={120} />
               <div className={styles.hint}>
                 空欄なら SNS 側が og:url のホスト名を出します。入れた場合は `twitter:domain` として送られます。
-              </div>
-            </div>
-            <div className={styles.field} data-id="ogpCardUrlField" hidden>
-              <label className={styles.fl}>
-                カード用のURL{' '}
-                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(任意・SNSクローラだけに見せるURL)</span>
-              </label>
-              <input type="url" data-id="ogpCardUrl" placeholder="例: https://gofile.io/d/xxxxxxx" maxLength={800} />
-              <div className={styles.hint}>
-                入力した URL を SNS の OGP クローラ(Twitterbot など)だけに 302 で返します。カード下の灰色ドメイン・タイトル・画像はこの URL のページから取られます。人間は通常通り「TikTok Liteの招待リンク」に設定した遷移先へ飛びます。空欄なら遷移先 URL と同じ扱い。link-card モードでのみ有効。
               </div>
             </div>
             <div className={styles.field} data-id="ogpImageField">

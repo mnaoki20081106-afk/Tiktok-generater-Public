@@ -43,7 +43,6 @@ type DraftJson = {
   floatToggle: boolean;
   ogpCardType?: 'large' | 'small';
   ogpCardDomain?: string;
-  ogpCardUrl?: string;
   bgTransform: { zoom: number; offsetX: number; offsetY: number } | null;
   existingUrls: { background?: string; avatar?: string; ogp?: string; icon?: string };
 };
@@ -140,8 +139,6 @@ export function DashboardForm({
     const ogpCardDomainInput = $<HTMLInputElement>('ogpCardDomain');
     const ogpCardDomainField = $('ogpCardDomainField');
     const ogpCardPresetField = $('ogpCardPresetField');
-    const ogpCardUrlInput = $<HTMLInputElement>('ogpCardUrl');
-    const ogpCardUrlField = $('ogpCardUrlField');
     const ogpImageField = $('ogpImageField');
     const deployBtn = $<HTMLButtonElement>('deployBtn');
     const missingWarning = $('missingWarning');
@@ -225,7 +222,6 @@ export function DashboardForm({
         floatToggle: floatToggle.checked,
         ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
         ogpCardDomain: ogpCardDomainInput.value,
-        ogpCardUrl: ogpCardUrlInput.value,
         bgTransform:
           state.bg?.kind === 'new'
             ? { zoom: bgTransform.zoom, offsetX: bgTransform.offsetX, offsetY: bgTransform.offsetY }
@@ -982,7 +978,7 @@ export function DashboardForm({
       }
     }
     templateMode.addEventListener('change', () => {
-      syncModeCards(); renderModeFields(); syncAlternatePreview(); syncOgpCardUrlUi(); saveState(); check();
+      syncModeCards(); renderModeFields(); syncAlternatePreview(); saveState(); check();
     });
 
     // ===== 誘導ダイアログのプレビュー表示切り替え =====
@@ -991,15 +987,13 @@ export function DashboardForm({
       saveState();
     });
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
-    // cardUrl が空 → 302 なし。post-link.net 自前の HTML に Instagram 風の og:site_name
-    // + og:image を入れてカードを描画させる (Instagram は全 URL で twitter:card を返さ
-    // ないので 302 方式が通らない。実測確認済み)。
-    // cardUrl が有り → Twitterbot だけその URL へ 302、カードはその先のネイティブ OGP。
-    // TikTok /@user と YouTube /@user は twitter:card=summary を返す (実測確認済み)。
-    const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string; title: string; cardUrl: string }> = {
-      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'Instagram', title: 'Instagram', cardUrl: '' },
-      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'TikTok',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/@tiktok' },
-      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/@YouTube' },
+    // gofile.pl 方式: bot/人間を分岐しない。og:url は常に自分のドメインのまま、
+    // og:site_name にブランド名 + 専用ロゴを乗せるだけ。タップした人間は
+    // 常に destinationUrl (TikTok Lite招待リンク等) へ進む。
+    const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string; title: string }> = {
+      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'Instagram', title: 'Instagram' },
+      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'TikTok',    title: 'TikTok' },
+      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'YouTube',   title: 'YouTube' },
     };
     function syncOgpCardTypeUi() {
       const isSmall = ogpCardTypeInput.value === 'small';
@@ -1013,11 +1007,6 @@ export function DashboardForm({
       saveState();
     });
     ogpCardDomainInput.addEventListener('input', () => { saveState(); });
-    // カード用 URL 欄は link-card モード専用。
-    function syncOgpCardUrlUi() {
-      ogpCardUrlField.hidden = templateMode.value !== 'link-card';
-    }
-    ogpCardUrlInput.addEventListener('input', () => { saveState(); });
     // ===== 小さいカードのテンプレート (Instagram / TikTok / YouTube) =====
     async function applyOgpPreset(key: string) {
       const p = OGP_PRESETS[key];
@@ -1031,7 +1020,6 @@ export function DashboardForm({
       if (span) span.textContent = `テンプレート: ${key.charAt(0).toUpperCase() + key.slice(1)}`;
       ogpLabel.classList.add(styles.selected);
       ogpCardDomainInput.value = p.domain;
-      ogpCardUrlInput.value = p.cardUrl;
       ogpTitleInput.value = p.title;
       await runOgpCheck();
       saveState();
@@ -1441,7 +1429,6 @@ export function DashboardForm({
               pageIndicatorCount: piCount.value.trim() || '3',
               ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
               ogpCardDomain: ogpCardDomainInput.value.trim() || undefined,
-              ogpCardUrl: ogpCardUrlInput.value.trim() || undefined,
               images: {
                 background: backgroundUrl ?? undefined,
                 ogpImage: ogpUrl ?? undefined,
@@ -1513,9 +1500,7 @@ export function DashboardForm({
       floatPreview.classList.toggle(styles.visible, floatToggle.checked);
       ogpCardTypeInput.value = (saved?.ogpCardType ?? (cd.ogpCardType === 'small' ? 'small' : 'large')) === 'small' ? 'small' : 'large';
       ogpCardDomainInput.value = saved?.ogpCardDomain ?? (typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : '');
-      ogpCardUrlInput.value = saved?.ogpCardUrl ?? (typeof cd.ogpCardUrl === 'string' ? cd.ogpCardUrl : '');
       syncOgpCardTypeUi();
-      syncOgpCardUrlUi();
       renderDesc();
       renderModeFields();
       syncAlternatePreview();
@@ -2142,16 +2127,6 @@ export function DashboardForm({
               <input type="text" data-id="ogpCardDomain" placeholder="例: Instagram" maxLength={120} />
               <div className={styles.hint}>
                 og:site_name としてカードに埋め込まれます。gofile.pl と同じ構造 (og:url は自分のドメインのまま・twitter:domain は出さない)。上のテンプレートを選ぶと自動で入ります。
-              </div>
-            </div>
-            <div className={styles.field} data-id="ogpCardUrlField" hidden>
-              <label className={styles.fl}>
-                カード用URL{' '}
-                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSクローラだけ 302 で飛ばす先)</span>
-              </label>
-              <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.tiktok.com/@tiktok" maxLength={800} />
-              <div className={styles.hint}>
-                gofile.pl と同じ UA 分岐: X / Facebook / Discord のクローラだけこの URL へ 302 し、カードの画像・タイトル・ドメインは全部その URL のページの OGP から取られます。人間は普通に post-link.net のページを踏み、設定した遷移先へ進みます。重要: この URL のページに `twitter:card` メタが無いと X はカードを出しません。Instagram の root や /accounts/login は twitter:card が無いので NG。TikTok の video URL、YouTube の video URL、gofile.io/d/XXX のような具体コンテンツ URL は OK。
               </div>
             </div>
             <div className={styles.field} data-id="ogpImageField">

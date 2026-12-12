@@ -24,7 +24,6 @@ export type TemplateData = {
   templateSettings?: TemplateSettings;
   ogpCardType?: 'large' | 'small';
   ogpCardDomain?: string;
-  ogpCardUrl?: string;
 };
 
 export const TEMPLATE_FIELDS: Partial<Record<TemplateMode, { key: keyof TemplateOptions; label: string; multiline?: boolean; placeholder?: string }[]>> = {

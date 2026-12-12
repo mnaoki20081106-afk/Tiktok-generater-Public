@@ -27,6 +27,8 @@ export interface ViewerData {
   ogpImageUrl: string;
   appIconUrl: string;
   origin: string;
+  ogpCardType?: 'large' | 'small';
+  ogpCardDomain?: string;
 }
 
 /**
@@ -67,6 +69,8 @@ export function siteToViewerData(site: Site, origin: string): ViewerData {
     ogpImageUrl: withCacheBustParam(images.ogpImage || ''),
     appIconUrl: images.appIcon || `${origin}/tiktok-app-icon.png`,
     origin,
+    ogpCardType: cd.ogpCardType === 'small' ? 'small' : 'large',
+    ogpCardDomain: typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : undefined,
   };
 }
 
@@ -113,6 +117,8 @@ export function renderViewerHtml(d: ViewerData): string {
     ogpImageUrl,
     appIconUrl,
     origin,
+    ogpCardType,
+    ogpCardDomain,
   } = d;
   const t = esc(title);
   const u = esc(username);
@@ -146,8 +152,9 @@ export function renderViewerHtml(d: ViewerData): string {
 <meta property="og:image" content="${ogp}">
 <meta property="og:url" content="${pageUrl}">
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="${ogp}">
+<meta name="twitter:card" content="${ogpCardType === 'small' ? 'summary' : 'summary_large_image'}">
+<meta name="twitter:image" content="${ogp}">${ogpCardDomain ? `
+<meta name="twitter:domain" content="${esc(ogpCardDomain)}">` : ''}
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hiragino Sans",sans-serif;overflow:hidden;position:fixed;inset:0}

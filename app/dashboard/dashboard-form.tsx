@@ -41,6 +41,8 @@ type DraftJson = {
   piToggle: boolean;
   piCount: string;
   floatToggle: boolean;
+  ogpCardType?: 'large' | 'small';
+  ogpCardDomain?: string;
   bgTransform: { zoom: number; offsetX: number; offsetY: number } | null;
   existingUrls: { background?: string; avatar?: string; ogp?: string; icon?: string };
 };
@@ -133,6 +135,10 @@ export function DashboardForm({
     const previewCol = $('previewCol');
     const iconField = $('iconField');
     const ogpTitleInput = $<HTMLInputElement>('ogpTitle');
+    const ogpCardTypeInput = $<HTMLSelectElement>('ogpCardType');
+    const ogpCardDomainInput = $<HTMLInputElement>('ogpCardDomain');
+    const ogpCardDomainField = $('ogpCardDomainField');
+    const ogpImageField = $('ogpImageField');
     const deployBtn = $<HTMLButtonElement>('deployBtn');
     const missingWarning = $('missingWarning');
     const engagementEditor = $('engagementEditor');
@@ -213,6 +219,8 @@ export function DashboardForm({
         piToggle: piToggle.checked,
         piCount: piCount.value,
         floatToggle: floatToggle.checked,
+        ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
+        ogpCardDomain: ogpCardDomainInput.value,
         bgTransform:
           state.bg?.kind === 'new'
             ? { zoom: bgTransform.zoom, offsetX: bgTransform.offsetX, offsetY: bgTransform.offsetY }
@@ -673,6 +681,8 @@ export function DashboardForm({
         backgroundUrl: alternateBackgroundUrl || bgImg.getAttribute('src') || '',
         avatarUrl: alternateAvatarUrl || discImg.getAttribute('src') || '',
         ogpImageUrl: state.ogp?.kind === 'existing' ? state.ogp.url : '', origin: siteUrlOrigin,
+        ogpCardType: (ogpCardTypeInput.value === 'small' ? 'small' : 'large') as 'small' | 'large',
+        ogpCardDomain: ogpCardDomainInput.value.trim() || undefined,
       };
     }
     let editorToken = '';
@@ -953,6 +963,44 @@ export function DashboardForm({
     floatToggle.addEventListener('change', () => {
       floatPreview.classList.toggle(styles.visible, floatToggle.checked);
       saveState();
+    });
+    // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
+    const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string }> = {
+      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'instagram.com' },
+      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'tiktok.com' },
+      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'youtube.com' },
+    };
+    function syncOgpCardTypeUi() {
+      const isSmall = ogpCardTypeInput.value === 'small';
+      ogpCardDomainField.hidden = !isSmall;
+      ogpCardPresetField.hidden = !isSmall;
+      // どちらのモードでも画像は必須(大きいカードはそのまま表示、小さいカードは左のサムネに使う)
+      ogpImageField.hidden = false;
+    }
+    ogpCardTypeInput.addEventListener('change', () => {
+      syncOgpCardTypeUi();
+      saveState();
+    });
+    ogpCardDomainInput.addEventListener('input', () => { saveState(); });
+    // ===== 小さいカードのテンプレート (Instagram / TikTok / YouTube) =====
+    async function applyOgpPreset(key: string) {
+      const p = OGP_PRESETS[key];
+      if (!p) return;
+      const res = await fetch(p.file);
+      if (!res.ok) return;
+      const blob = new Blob([await res.arrayBuffer()], { type: p.mime });
+      state.ogp = { kind: 'new', blob };
+      await putDraftImage(scopeKey, 'ogp', blob);
+      const span = ogpLabel.querySelector('span');
+      if (span) span.textContent = `テンプレート: ${key.charAt(0).toUpperCase() + key.slice(1)}`;
+      ogpLabel.classList.add(styles.selected);
+      ogpCardDomainInput.value = p.domain;
+      await runOgpCheck();
+      saveState();
+      check();
+    }
+    ogpCardPresetField.querySelectorAll('[data-ogp-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => { applyOgpPreset((btn as HTMLElement).dataset.ogpPreset || ''); });
     });
     floatLater.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -1353,6 +1401,8 @@ export function DashboardForm({
               shareCount: shareCountEl.textContent?.trim() || '0',
               showPageIndicator: piToggle.checked,
               pageIndicatorCount: piCount.value.trim() || '3',
+              ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
+              ogpCardDomain: ogpCardDomainInput.value.trim() || undefined,
               images: {
                 background: backgroundUrl ?? undefined,
                 ogpImage: ogpUrl ?? undefined,
@@ -1422,6 +1472,9 @@ export function DashboardForm({
       piCount.value = saved?.piCount || (cd.pageIndicatorCount as string) || '3';
       floatToggle.checked = saved?.floatToggle ?? false;
       floatPreview.classList.toggle(styles.visible, floatToggle.checked);
+      ogpCardTypeInput.value = (saved?.ogpCardType ?? (cd.ogpCardType === 'small' ? 'small' : 'large')) === 'small' ? 'small' : 'large';
+      ogpCardDomainInput.value = saved?.ogpCardDomain ?? (typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : '');
+      syncOgpCardTypeUi();
       renderDesc();
       renderModeFields();
       syncAlternatePreview();
@@ -2002,12 +2055,35 @@ export function DashboardForm({
             </div>
             <div className={styles.field}>
               <label className={styles.fl}>
+                OGPカード表示{' '}
+                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSでの見え方)</span>
+              </label>
+              <select data-id="ogpCardType" defaultValue="large">
+                <option value="large">大きい画像(summary_large_image)</option>
+                <option value="small">小さい画像+ドメイン(summary)</option>
+              </select>
+              <div className={styles.hint}>
+                「大きい画像」はOGP画像をカードいっぱいに出す従来の見た目。「小さい画像+ドメイン」は左に小さなサムネ、右にタイトルと下に小さく表示されるドメイン名のカード(画像の例: ickP2b4K・Gofile / gofile.io)。
+              </div>
+            </div>
+            <div className={styles.field}>
+              <label className={styles.fl}>
                 OGPタイトル{' '}
                 <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSシェア時のタイトル)</span>
               </label>
-              <input type="text" data-id="ogpTitle" placeholder="例: 俺の動画見て" />
+              <input type="text" data-id="ogpTitle" placeholder="例: 俺の動画見て / ickP2b4K・Gofile" />
             </div>
-            <div className={styles.field}>
+            <div className={styles.field} data-id="ogpCardDomainField" hidden>
+              <label className={styles.fl}>
+                表示ドメイン{' '}
+                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(小さいカードの下に出る文字)</span>
+              </label>
+              <input type="text" data-id="ogpCardDomain" placeholder="例: gofile.io" maxLength={120} />
+              <div className={styles.hint}>
+                空欄なら SNS 側が og:url のホスト名を出します。入れた場合は `twitter:domain` として送られます。
+              </div>
+            </div>
+            <div className={styles.field} data-id="ogpImageField">
               <label className={styles.fl}>OGP画像</label>
               <label className={styles.fileBtn} data-id="ogpLabel">
                 <span>タップして選択</span>

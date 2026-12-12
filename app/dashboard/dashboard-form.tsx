@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getDraftImage, putDraftImage, clearDraftImages } from '@/lib/imageDraftDb';
 import { compressToTargetSize } from '@/lib/imageCompress';
 import { generateDestinationUrl } from '@/lib/link-generator';
-import { renderAlternateViewerHtml, defaultTemplateOptions, TEMPLATE_FIELDS, type TemplateMode, type TemplateSettings, type TemplateOptions, type TemplateRow } from '@/lib/template-viewer';
+import { renderAlternateViewerHtml, defaultTemplateOptions, TEMPLATE_FIELDS, LINK_CARD_DEFAULT_DIALOG, LINK_CARD_DIALOG_MAXLEN, type TemplateMode, type TemplateSettings, type TemplateOptions, type TemplateRow } from '@/lib/template-viewer';
 import { PREVIEW_TEXT_TARGETS } from '@/lib/template-preview-editor';
 import { createTikTokEngagementCounts, createXEngagementCounts, formatTikTokCount, likeCountToSlider, parseTikTokCount, sliderToLikeCount } from '@/lib/tiktok-engagement';
 import type { YouTubeEditorVideo } from '@/lib/youtube-trending';
@@ -806,8 +806,30 @@ export function DashboardForm({
         wrap.append(input, document.createTextNode(label)); modeFields.append(wrap);
       }
       if (mode === 'link-card') {
+        const toggleWrap = document.createElement('label'); toggleWrap.className = styles.checkRow;
+        const toggleInput = document.createElement('input'); toggleInput.type = 'checkbox';
+        toggleInput.checked = options.showDialog === true;
+        toggleWrap.append(toggleInput, document.createTextNode('遷移前に「開きますか？」のダイアログを表示する'));
+        modeFields.append(toggleWrap);
+
+        const textWrap = document.createElement('label'); textWrap.className = styles.field;
+        const textCaption = document.createElement('span'); textCaption.className = styles.fl; textCaption.textContent = 'ダイアログの文';
+        const textInput = document.createElement('input'); textInput.type = 'text';
+        textInput.value = options.dialogText ?? ''; textInput.placeholder = LINK_CARD_DEFAULT_DIALOG;
+        textInput.maxLength = LINK_CARD_DIALOG_MAXLEN;
+        textInput.addEventListener('input', () => { options.dialogText = textInput.value.slice(0, LINK_CARD_DIALOG_MAXLEN); saveState(); syncAlternatePreview(); });
+        textWrap.append(textCaption, textInput);
+        modeFields.append(textWrap);
+
         const hint = document.createElement('p'); hint.className = styles.hint;
-        hint.textContent = '公開ページは真っ白なページとして表示され、どこかをタップするとリダイレクト先の URL に遷移します。追加で設定する項目はありません。';
+        function syncHint() {
+          textWrap.hidden = !toggleInput.checked;
+          hint.textContent = toggleInput.checked
+            ? `白い遷移ページ上に HTML で描いた確認ダイアログを表示します。空欄にすると既定（${LINK_CARD_DEFAULT_DIALOG}）に戻ります。`
+            : '公開ページは真っ白なページとして表示され、どこかをタップするとリダイレクト先の URL に遷移します。';
+        }
+        toggleInput.addEventListener('change', () => { options.showDialog = toggleInput.checked; saveState(); syncAlternatePreview(); syncHint(); });
+        syncHint();
         modeFields.append(hint);
         return;
       }

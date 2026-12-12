@@ -29,6 +29,17 @@ export interface SiteContentData {
    * 未設定・false は従来どおり自分のページを表示する。
    */
   directFire?: boolean;
+  /**
+   * X / Twitter のカード表示モード。
+   *   'large' (既定) → summary_large_image: 大きな OGP 画像のカード。
+   *   'small'        → summary: 左に小さなサムネ+タイトル+ドメインのカード。
+   */
+  ogpCardType?: 'large' | 'small';
+  /**
+   * 小さいカード(summary)でタイトル下に表示させるドメイン。
+   * 未設定なら twitter:domain を出さず、SNS 側は og:url のホスト名を使う。
+   */
+  ogpCardDomain?: string;
   images?: {
     background?: string;
     ogpImage?: string;

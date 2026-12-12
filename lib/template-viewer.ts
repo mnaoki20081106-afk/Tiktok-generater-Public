@@ -24,6 +24,8 @@ export type TemplateData = {
   description: string; likeCount: string; commentCount: string; shareCount: string;
   avatarUrl: string; backgroundUrl: string; ogpImageUrl: string; origin: string;
   templateSettings?: TemplateSettings;
+  ogpCardType?: 'large' | 'small';
+  ogpCardDomain?: string;
 };
 
 export const TEMPLATE_FIELDS: Partial<Record<TemplateMode, { key: keyof TemplateOptions; label: string; multiline?: boolean; placeholder?: string }[]>> = {
@@ -87,8 +89,10 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   })();</script>`;
   const previewBody = `<main class="lc-preview"><p>実際の公開ページでは、この端末・ブラウザの標準確認ダイアログが表示されます。</p><button type="button" id="lc-preview-dialog">標準ダイアログをプレビュー</button></main>`;
   const liveBody = '';
+  const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
+  const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
-<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${pageUrl}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${pageUrl}"><meta property="og:type" content="website"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
 <style>*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{min-height:100dvh;background:#fff;color:#111;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Noto Sans JP',sans-serif;display:grid;place-items:center;padding:24px}.lc-preview{width:min(360px,100%);text-align:center;color:#555}.lc-preview p{font-size:14px;line-height:1.65;margin:0 0 16px}.lc-preview button{appearance:none;border:1px solid #d7d7d7;border-radius:10px;background:#fff;color:#111;font:600 14px/1.2 inherit;padding:12px 16px;cursor:pointer}</style></head><body>${preview ? previewBody : liveBody}${tracking}<script>(function(){window.__linkCardHref=${hrefJson};var msg=${msgJson};function ask(navigate){if(window.confirm(msg)&&navigate){window.location.href=window.__linkCardHref}}if(${preview ? 'true' : 'false'}){var b=document.getElementById('lc-preview-dialog');if(b)b.addEventListener('click',function(){ask(false)})}else{ask(true)}})();</script></body></html>`;
 }
 
@@ -168,7 +172,9 @@ export function renderAlternateViewerHtml(
   const previewFocus = preview && focusRows && mode === 'youtube'
     ? `<script>requestAnimationFrame(function(){var el=document.querySelector('.yt-rels');if(el)el.scrollIntoView({block:'start'})})</script>`
     : '';
+  const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
+  const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
-<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="${mode === 'news' ? 'article' : 'website'}"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="${mode === 'news' ? 'article' : 'website'}"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
 <style>${css}\n${preview ? 'a{pointer-events:none!important} .lc-tapall{display:none}' : ''}</style></head><body class="lc-theme-${mode === 'news' ? 'light' : 'dark'}">${body}${animation}${tracking}${previewFocus}${preview && editorToken ? previewEditorHtml(mode, editorToken, { ...o, likeCount: d.likeCount, commentCount: d.commentCount, shareCount: d.shareCount }) : ''}</body></html>`;
 }

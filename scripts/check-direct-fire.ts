@@ -66,7 +66,7 @@ assert.ok(
 const form = read('app/dashboard/dashboard-form.tsx');
 assert.match(form, /data-id="directFireToggle"/, '編集画面にチェックボックスがある');
 assert.match(form, /<label htmlFor="directFireToggle">直接発火<\/label>/, 'ラベルは「直接発火」');
-assert.match(form, /directFire: directFireToggle\.checked,\s*\n\s*images: \{/, '保存時に content_data.directFire へ入る');
+assert.match(form, /directFire: directFireToggle\.checked,[\s\S]{0,400}images: \{/, '保存時に content_data.directFire へ入る');
 assert.match(form, /directFireToggle\.checked = saved \? saved\.directFire === true : cd\.directFire === true/, '読込時は既定オフ');
 
 const types = read('lib/types.ts');

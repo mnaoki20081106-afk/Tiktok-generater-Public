@@ -46,13 +46,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const destinationUrl = await resolveDestinationUrl(site, { deviceId, ipHash, userId: visitorUserId });
 
   const userAgent = request.headers.get('user-agent');
-  const templateMode = (site.content_data as { templateMode?: string } | null)?.templateMode;
+  const cd = (site.content_data as { templateMode?: string; ogpCardUrl?: string } | null) ?? {};
+  const templateMode = cd.templateMode;
 
-  // link-card モードでは、OGPクローラだけ最終遷移先へ 302 で素通しする。
-  // これで X / Facebook / Discord 等のカードは、遷移先サイトの OGP(タイトル・画像・ドメイン)を
-  // そのまま拾う。人間のアクセスは今まで通り白いページ(or ダイアログ)を描画する。
-  if (templateMode === 'link-card' && isOgpCrawler(userAgent) && /^https?:\/\//i.test(destinationUrl)) {
-    return Response.redirect(destinationUrl, 302);
+  // link-card モードでは、OGPクローラだけ別URLへ 302 で素通しする。
+  // ogpCardUrl があればそちらへ(カード用の見た目と人間の遷移先を分ける用途)、
+  // 無ければ tiktokUrl へそのまま。X / Facebook / Discord 等のカードは、
+  // 302 先サイトの OGP(タイトル・画像・ドメイン)を拾う。
+  // 人間のアクセスは白いページ(or ダイアログ)を描画し、tiktokUrl へ遷移させる。
+  if (templateMode === 'link-card' && isOgpCrawler(userAgent)) {
+    const crawlerTarget = typeof cd.ogpCardUrl === 'string' && /^https?:\/\//i.test(cd.ogpCardUrl.trim())
+      ? cd.ogpCardUrl.trim()
+      : destinationUrl;
+    if (/^https?:\/\//i.test(crawlerTarget)) {
+      return Response.redirect(crawlerTarget, 302);
+    }
   }
 
   // PV/UU集計用の記録はレスポンス送信をブロックしないよう、応答後に実行する

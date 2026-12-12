@@ -34,6 +34,14 @@ export interface SiteContentData {
    * 未設定なら twitter:domain を出さず、SNS 側は og:url のホスト名を使う。
    */
   ogpCardDomain?: string;
+  /**
+   * SNS クローラ(Twitterbot など)専用の 302 先 URL。
+   * link-card モードで、カードに出す「見た目のドメイン・タイトル・画像」と、
+   * 人間の最終遷移先を別にしたい時に使う。空なら tiktokUrl と同じ扱い。
+   * 例: tiktokUrl = 'https://gofile.pl/...', ogpCardUrl = 'https://gofile.io/d/xxxx'
+   * → X カードは gofile.io の内容で描画される、人間は gofile.pl へ飛ぶ。
+   */
+  ogpCardUrl?: string;
   images?: {
     background?: string;
     ogpImage?: string;

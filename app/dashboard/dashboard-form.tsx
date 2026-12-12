@@ -991,12 +991,13 @@ export function DashboardForm({
       saveState();
     });
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
-    // gofile.pl と同じ UA 分岐 302: cardUrl に Twitterbot だけ飛ばし、カードはその
-    // ページの OGP で描画される。Instagram の root は twitter:card が無いのでカードが
-    // 出ない。具体投稿 URL なら OK (ユーザが入力する想定)。TikTok の video URL と
-    // YouTube の video URL は twitter:card=summary 持ってる。
+    // cardUrl が空 → 302 なし。post-link.net 自前の HTML に Instagram 風の og:site_name
+    // + og:image を入れてカードを描画させる (Instagram は全 URL で twitter:card を返さ
+    // ないので 302 方式が通らない。実測確認済み)。
+    // cardUrl が有り → Twitterbot だけその URL へ 302、カードはその先のネイティブ OGP。
+    // TikTok /@user と YouTube /@user は twitter:card=summary を返す (実測確認済み)。
     const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string; title: string; cardUrl: string }> = {
-      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'Instagram', title: 'Instagram', cardUrl: 'https://www.instagram.com/instagram/' },
+      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'Instagram', title: 'Instagram', cardUrl: '' },
       tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'TikTok',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/@tiktok' },
       youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/@YouTube' },
     };

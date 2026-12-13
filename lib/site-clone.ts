@@ -19,6 +19,23 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/6
 
 export class SiteCloneError extends Error {}
 
+/** ローカル/内部ネットワーク宛て(SSRF)を弾く。ブラウザ描画時の各リクエストでも使う。 */
+function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  );
+}
+
 function assertPublicHttpUrl(raw: string): URL {
   let url: URL;
   try {
@@ -29,19 +46,7 @@ function assertPublicHttpUrl(raw: string): URL {
   if (!['http:', 'https:'].includes(url.protocol)) {
     throw new SiteCloneError('http または https のURLを指定してください。');
   }
-  const host = url.hostname.toLowerCase();
-  const isPrivate =
-    host === 'localhost' ||
-    host === '0.0.0.0' ||
-    host === '::1' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    /^127\./.test(host) ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^169\.254\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host);
-  if (isPrivate) throw new SiteCloneError('このURLは取得できません。');
+  if (isPrivateHost(url.hostname)) throw new SiteCloneError('このURLは取得できません。');
   return url;
 }
 
@@ -308,11 +313,146 @@ export interface SiteCloneResult {
   htmlAttrs: string;
   /** 元サイトの <body class="..." style="..."> 等。同上。 */
   bodyAttrs: string;
+  /** 複製結果の本文がほぼ空(取得失敗の可能性)のとき、エディターに出す警告文。問題なければ空文字。 */
+  contentWarning: string;
 }
 
-export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
+const BROWSER_NAV_TIMEOUT_MS = 20_000;
+const BROWSER_SETTLE_MS = 600;
+
+/** 内部で使う最小限のブラウザ型(puppeteer-coreを直接importせず動的ロードするため)。 */
+interface MinimalBrowser {
+  newPage(): Promise<MinimalPage>;
+  close(): Promise<void>;
+}
+interface MinimalPage {
+  setUserAgent(ua: string): Promise<void>;
+  setViewport(v: { width: number; height: number; isMobile?: boolean; hasTouch?: boolean; deviceScaleFactor?: number }): Promise<void>;
+  setRequestInterception(on: boolean): Promise<void>;
+  on(event: string, handler: (arg: MinimalRequest) => void): void;
+  goto(url: string, opts: { waitUntil: string; timeout: number }): Promise<unknown>;
+  content(): Promise<string>;
+  evaluate(fn: () => unknown): Promise<unknown>;
+}
+interface MinimalRequest {
+  url(): string;
+  resourceType(): string;
+  continue(): Promise<void> | void;
+  abort(): Promise<void> | void;
+}
+
+/**
+ * Vercel(サーバーレス)では @sparticuz/chromium のバイナリを使い、ローカル開発では
+ * PUPPETEER_EXECUTABLE_PATH(または既知のパス)のChromiumを使う。
+ */
+async function launchBrowser(): Promise<MinimalBrowser> {
+  const puppeteer = (await import('puppeteer-core')).default as unknown as {
+    launch(opts: Record<string, unknown>): Promise<MinimalBrowser>;
+  };
+  const isServerless = Boolean(process.env.AWS_LAMBDA_FUNCTION_VERSION || process.env.VERCEL);
+  if (isServerless) {
+    const chromium = (await import('@sparticuz/chromium')).default as unknown as {
+      args: string[];
+      executablePath(): Promise<string>;
+    };
+    return puppeteer.launch({
+      args: chromium.args,
+      executablePath: await chromium.executablePath(),
+      headless: true,
+    });
+  }
+  const executablePath =
+    process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROMIUM_PATH || '/usr/bin/chromium-browser';
+  return puppeteer.launch({
+    headless: true,
+    executablePath,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+  });
+}
+
+/**
+ * URLを実ブラウザで開き、JavaScript実行後のHTML(outerHTML)を返す。
+ * これにより「JSで本文・テーマを出すサイト」も描画後の状態で複製できる。
+ * 各サブリクエストはローカル/内部ネットワーク宛て・非http(s)を遮断する(SSRF対策)。
+ */
+async function renderWithBrowser(pageUrl: URL): Promise<string> {
+  let browser: MinimalBrowser;
+  try {
+    browser = await launchBrowser();
+  } catch {
+    throw new SiteCloneError('ページの描画エンジンを起動できませんでした。');
+  }
+  try {
+    const page = await browser.newPage();
+    await page.setUserAgent(UA);
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await page.setRequestInterception(true);
+    page.on('request', (req: MinimalRequest) => {
+      let ok = false;
+      try {
+        const u = new URL(req.url());
+        ok = ['http:', 'https:', 'data:', 'blob:'].includes(u.protocol) && !(/^https?:$/.test(u.protocol) && isPrivateHost(u.hostname));
+      } catch {
+        ok = false;
+      }
+      try {
+        void (ok ? req.continue() : req.abort());
+      } catch {
+        /* interception race: ignore */
+      }
+    });
+    try {
+      await page.goto(pageUrl.href, { waitUntil: 'networkidle2', timeout: BROWSER_NAV_TIMEOUT_MS });
+    } catch {
+      // networkidle に達しなくても、描画済みの内容があれば続行する(広告等で通信が止まらないサイト対策)
+    }
+    await page.evaluate(() => new Promise<void>((r) => setTimeout(() => r(), 0))).catch(() => {});
+    await new Promise((r) => setTimeout(r, BROWSER_SETTLE_MS));
+    const html = (await page.content()) || '';
+    if (!html.trim()) throw new SiteCloneError('ページの内容を取得できませんでした。');
+    return html.length > MAX_HTML_BYTES * 2 ? html.slice(0, MAX_HTML_BYTES * 2) : html;
+  } finally {
+    await browser.close().catch(() => {});
+  }
+}
+
+/** JSを実行しない従来方式(ブラウザ描画に失敗したときのフォールバック)。 */
+async function renderStatic(pageUrl: URL): Promise<string> {
+  return fetchWithCap(pageUrl.href, 'text/html,application/xhtml+xml,*/*;q=0.8', MAX_HTML_BYTES);
+}
+
+export type HtmlRenderer = (pageUrl: URL) => Promise<string>;
+
+/** 本文の可視テキストが極端に短い場合、取得に失敗した可能性が高いと判断する閾値。 */
+const MIN_VISIBLE_TEXT = 40;
+function visibleTextLength(bodyHtml: string): number {
+  return bodyHtml
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z#0-9]+;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim().length;
+}
+
+/**
+ * ブラウザ描画を第一手段とし、失敗時はJSなしの静的取得にフォールバックするレンダラ。
+ * テストからは任意のレンダラを注入できるよう、fetchSiteClone の第2引数で差し替え可能。
+ */
+const defaultRenderer: HtmlRenderer = async (pageUrl) => {
+  try {
+    return await renderWithBrowser(pageUrl);
+  } catch (e) {
+    if (e instanceof SiteCloneError && /描画エンジンを起動できませんでした/.test(e.message)) {
+      // 描画エンジン自体が使えない環境では静的取得で最低限の複製を返す
+      return renderStatic(pageUrl);
+    }
+    throw e;
+  }
+};
+
+export async function fetchSiteClone(rawUrl: string, renderer: HtmlRenderer = defaultRenderer): Promise<SiteCloneResult> {
   const pageUrl = assertPublicHttpUrl(rawUrl.trim());
-  const html = await fetchWithCap(pageUrl.href, 'text/html,application/xhtml+xml,*/*;q=0.8', MAX_HTML_BYTES);
+  const html = await renderer(pageUrl);
   const { document } = parseHTML(html);
 
   const styleParts: string[] = [];
@@ -379,6 +519,10 @@ export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
   const bodyAttrs = serializeRootAttrs(document.body);
   const bodyHtml = document.body ? document.body.innerHTML : '';
   if (!bodyHtml.trim()) throw new SiteCloneError('ページの本文を取得できませんでした。');
+  const contentWarning =
+    visibleTextLength(bodyHtml) < MIN_VISIBLE_TEXT
+      ? 'このページはほとんど文字を取得できませんでした。JavaScriptで内容を描画するサイトや、アクセスを制限しているサイトの可能性があります。表示を確認してください。'
+      : '';
 
   return {
     headExtra: styleParts.join('\n'),
@@ -392,5 +536,6 @@ export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
     ogCardType,
     htmlAttrs,
     bodyAttrs,
+    contentWarning,
   };
 }

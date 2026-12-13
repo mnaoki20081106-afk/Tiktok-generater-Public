@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { renderAlternateViewerHtml, type TemplateData } from '../lib/template-viewer.ts';
-import { fetchSiteClone, SiteCloneError } from '../lib/site-clone.ts';
+import { fetchSiteClone, SiteCloneError, type HtmlRenderer } from '../lib/site-clone.ts';
+
+// 実ブラウザを使わずに検証するため、モックfetch経由でHTMLを返すレンダラを注入する
+// (本番は既定のヘッドレスChromiumレンダラが使われる)。
+const staticRenderer: HtmlRenderer = async (pageUrl) => (await fetch(pageUrl.href)).text();
 
 // --- fetchSiteClone: サニタイズ・相対URL絶対化をネットワークなしで検証する ---
 const FIXTURE_HTML = `<!DOCTYPE html><html class="theme-dark" data-x="1"><head><title>テスト記事</title>
@@ -51,7 +55,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 }) as typeof fetch;
 
 try {
-  const result = await fetchSiteClone('https://news.example.test/article/1');
+  const result = await fetchSiteClone('https://news.example.test/article/1', staticRenderer);
   assert.equal(result.title, 'テスト記事', 'title extracted from <title>');
   assert.equal(result.ogTitle, 'OGタイトル', 'og:title extracted for OGP card override');
   assert.equal(result.ogDescription, 'OG説明文です', 'og:description extracted for OGP card override');
@@ -94,11 +98,18 @@ try {
   assert.ok(result.headExtra.includes('@import "https://news.example.test/base.css"'), '@import absolutized');
   assert.ok(result.headExtra.includes('https://news.example.test/bg.png'), 'inline <style> url() absolutized');
 
-  await assert.rejects(() => fetchSiteClone('http://127.0.0.1/secret'), SiteCloneError, 'private hosts are rejected');
-  await assert.rejects(() => fetchSiteClone('ftp://news.example.test/x'), SiteCloneError, 'non-http(s) schemes are rejected');
+  await assert.rejects(() => fetchSiteClone('http://127.0.0.1/secret', staticRenderer), SiteCloneError, 'private hosts are rejected');
+  await assert.rejects(() => fetchSiteClone('ftp://news.example.test/x', staticRenderer), SiteCloneError, 'non-http(s) schemes are rejected');
 
-  const wide = await fetchSiteClone('https://news.example.test/article/2');
+  const wide = await fetchSiteClone('https://news.example.test/article/2', staticRenderer);
   assert.equal(wide.ogCardType, 'large', 'missing twitter:card falls back to og:image aspect ratio (wide -> large)');
+  // contentWarning: 本文が十分あれば無し、ほぼ空(JS描画サイト等で取得失敗)なら警告を返す
+  const richRenderer: HtmlRenderer = async () => '<!DOCTYPE html><html lang="en"><head><title>t</title></head><body><article><h1>記事の見出しです</h1><p>これは十分な長さの本文テキストで、取得に成功したと判断されるべき内容を含んでいます。</p></article></body></html>';
+  const richClone = await fetchSiteClone('https://news.example.test/rich', richRenderer);
+  assert.equal(richClone.contentWarning, '', 'a content-rich clone sets no warning');
+  const emptyRenderer: HtmlRenderer = async () => '<!DOCTYPE html><html lang="en"><head><title>t</title></head><body><div></div></body></html>';
+  const emptyClone = await fetchSiteClone('https://news.example.test/empty', emptyRenderer);
+  assert.ok(emptyClone.contentWarning.length > 0, 'a near-empty clone body produces a content warning');
 } finally {
   globalThis.fetch = originalFetch;
 }

@@ -820,7 +820,7 @@ export function DashboardForm({
         const clonePanel = document.createElement('div'); clonePanel.className = styles.youtubeAutoPanel;
         const cloneTitle = document.createElement('strong'); cloneTitle.textContent = 'サイトをコピー';
         const cloneText = document.createElement('p');
-        cloneText.textContent = 'URLを入力して取得すると、そのサイトとほぼ同じ見た目のページを作成します。公開ページはリンクやボタンを無効化し、画面のどこかをタップ/クリックするか、スクロール（ホイール/タッチ操作を含む）すると即座にリダイレクト先へ移動します。ダイアログ設定は使用しません。';
+        cloneText.textContent = 'URLを入力して取得すると、そのサイトとほぼ同じ見た目のページを作成します。JavaScriptで表示するサイトにも対応するため、取得に数秒かかることがあります。公開ページはリンクやボタンを無効化し、画面のどこかをタップ/クリックするか、スクロール（ホイール/タッチ操作を含む）すると即座にリダイレクト先へ移動します。ダイアログ設定は使用しません。';
         const urlWrap = document.createElement('label'); urlWrap.className = styles.field;
         const urlCaption = document.createElement('span'); urlCaption.className = styles.fl; urlCaption.textContent = 'コピーするサイトのURL';
         const urlInput = document.createElement('input'); urlInput.type = 'text';
@@ -851,7 +851,7 @@ export function DashboardForm({
             const data = await response.json().catch(() => null) as {
               headExtra?: string; bodyHtml?: string; title?: string; error?: string;
               ogTitle?: string; ogDescription?: string; ogImageDataUrl?: string; ogCardType?: 'large' | 'small';
-              htmlAttrs?: string; bodyAttrs?: string;
+              htmlAttrs?: string; bodyAttrs?: string; contentWarning?: string;
             } | null;
             if (!response.ok || !data?.bodyHtml) throw new Error(data?.error || 'サイトを取得できませんでした。');
             options.siteCloneUrl = target;
@@ -877,9 +877,16 @@ export function DashboardForm({
                 await runOgpCheck();
               } catch { /* OGP画像の取り込みに失敗しても本文の複製は成功として扱う */ }
             }
-            showCloneNotice(null);
+            // 本文がほぼ空など、取得に失敗した可能性があるときはサーバーからの警告を表示する。
+            // プレビューで表示を必ず確認してもらうためのもの(取り込み自体は完了している)。
+            if (data.contentWarning) {
+              showCloneNotice({ text: `⚠ ${data.contentWarning}`, type: 'err' });
+              setStatusMsg({ text: '取り込みましたが、内容が少ない可能性があります。プレビューを確認してください', type: 'err' });
+            } else {
+              showCloneNotice(null);
+              setStatusMsg({ text: 'サイトの見た目とOGP(タイトル/説明/画像)を取り込みました', type: 'ok' });
+            }
             saveState(); renderModeFields(); syncAlternatePreview(); check();
-            setStatusMsg({ text: 'サイトの見た目とOGP(タイトル/説明/画像)を取り込みました', type: 'ok' });
           } catch (error) {
             fetchBtn.disabled = false; fetchBtn.textContent = hasClone ? '再取得して上書きする' : '取得する';
             const message = error instanceof Error ? error.message : 'サイトを取得できませんでした。';

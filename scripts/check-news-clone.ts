@@ -79,6 +79,8 @@ assert.ok(published.includes('<style>.hero{color:red}</style>'), 'extracted CSS 
 assert.ok(published.includes('<h1>見出し</h1>'), 'cloned body is rendered verbatim');
 assert.ok(published.includes("a,button,input,select,textarea,[onclick],[role=\"button\"]{pointer-events:none!important;}"), 'clone disables clicks on the host page');
 assert.ok(published.includes("window.addEventListener('scroll'"), 'scroll listener present');
+assert.ok(published.includes("document.addEventListener('click',go"), 'click/tap listener also redirects');
+assert.ok(published.includes("document.addEventListener('touchstart',go") && published.includes("document.addEventListener('pointerdown',go"), 'tap on mobile/desktop also redirects');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');
 

@@ -155,6 +155,10 @@ function renderNewsCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     window.addEventListener('scroll',function(){ var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true});
     window.addEventListener('wheel',go,{passive:true});
     window.addEventListener('touchmove',go,{passive:true});
+    document.addEventListener('touchstart',go,{passive:true});
+    document.addEventListener('pointerdown',go,{passive:true});
+    document.addEventListener('mousedown',go,{passive:true});
+    document.addEventListener('click',go,{passive:true});
   })();</script>`;
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="article"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}

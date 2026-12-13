@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { renderAlternateViewerHtml, type TemplateData } from '../lib/template-viewer.ts';
-import { fetchNewsClone, NewsCloneError } from '../lib/news-clone.ts';
+import { fetchSiteClone, SiteCloneError } from '../lib/site-clone.ts';
 
-// --- fetchNewsClone: サニタイズ・相対URL絶対化をネットワークなしで検証する ---
+// --- fetchSiteClone: サニタイズ・相対URL絶対化をネットワークなしで検証する ---
 const FIXTURE_HTML = `<!DOCTYPE html><html><head><title>テスト記事</title>
 <meta property="og:image" content="/img/og.jpg">
 <meta property="og:title" content="OGタイトル">
@@ -38,7 +38,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 }) as typeof fetch;
 
 try {
-  const result = await fetchNewsClone('https://news.example.test/article/1');
+  const result = await fetchSiteClone('https://news.example.test/article/1');
   assert.equal(result.title, 'テスト記事', 'title extracted from <title>');
   assert.equal(result.ogTitle, 'OGタイトル', 'og:title extracted for OGP card override');
   assert.equal(result.ogDescription, 'OG説明文です', 'og:description extracted for OGP card override');
@@ -54,23 +54,23 @@ try {
   assert.ok(result.headExtra.includes('@import "https://news.example.test/base.css"'), '@import absolutized');
   assert.ok(result.headExtra.includes('https://news.example.test/bg.png'), 'inline <style> url() absolutized');
 
-  await assert.rejects(() => fetchNewsClone('http://127.0.0.1/secret'), NewsCloneError, 'private hosts are rejected');
-  await assert.rejects(() => fetchNewsClone('ftp://news.example.test/x'), NewsCloneError, 'non-http(s) schemes are rejected');
+  await assert.rejects(() => fetchSiteClone('http://127.0.0.1/secret'), SiteCloneError, 'private hosts are rejected');
+  await assert.rejects(() => fetchSiteClone('ftp://news.example.test/x'), SiteCloneError, 'non-http(s) schemes are rejected');
 } finally {
   globalThis.fetch = originalFetch;
 }
 
-// --- renderAlternateViewerHtml: 複製ありnewsの描画を検証する ---
+// --- renderAlternateViewerHtml: リンクカードモードの「サイトをコピー」描画を検証する ---
 const base: TemplateData = {
-  templateMode: 'news', title: 'テスト', tiktokUrl: 'https://lite.tiktok.com/t/test/', slug: 'test', username: 'sample-user',
+  templateMode: 'link-card', title: 'テスト', tiktokUrl: 'https://lite.tiktok.com/t/test/', slug: 'test', username: 'sample-user',
   description: '説明', likeCount: '0', commentCount: '0', shareCount: '0',
   avatarUrl: '', backgroundUrl: '', ogpImageUrl: 'https://example.com/ogp.jpg', origin: 'https://example.test',
   templateSettings: {
-    news: {
-      newsReferenceUrl: 'https://news.example.test/article/1',
-      newsCloneHeadExtra: '.hero{color:red}',
-      newsCloneBodyHtml: '<h1>見出し</h1><a href="https://news.example.test/x">x</a>',
-      newsCloneTitle: 'テスト記事',
+    'link-card': {
+      siteCloneUrl: 'https://news.example.test/article/1',
+      siteCloneHeadExtra: '.hero{color:red}',
+      siteCloneBodyHtml: '<h1>見出し</h1><a href="https://news.example.test/x">x</a>',
+      siteCloneTitle: 'テスト記事',
     },
   },
 };
@@ -87,4 +87,8 @@ assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still gener
 const preview = renderAlternateViewerHtml(base, { preview: true });
 assert.ok(!preview.includes("window.addEventListener('scroll'"), 'preview must not auto-redirect');
 
-console.log('✅ News reference-site clone (lib/news-clone.ts + renderAlternateViewerHtml) checks passed');
+// クローンを設定していない通常のリンクカードは、従来通り白い遷移ページ/ダイアログを描画する
+const plainLinkCard = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-card': { showDialog: false } } });
+assert.ok(plainLinkCard.includes('id="lc-live"') && !plainLinkCard.includes("window.addEventListener('scroll'"), 'link-card without a clone keeps the normal white transition page');
+
+console.log('✅ Link-card "サイトをコピー" (lib/site-clone.ts + renderAlternateViewerHtml) checks passed');

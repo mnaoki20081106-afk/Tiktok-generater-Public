@@ -13,10 +13,11 @@ export type TemplateOptions = {
   youtubeInputMode?: 'auto' | 'detail'; youtubeAutoCount?: number;
   play?: boolean; loop?: boolean; tapAll?: boolean; rows?: TemplateRow[];
   showDialog?: boolean; dialogText?: string;
-  // 「news」モード専用: 参考サイトのHTML/CSSを取り込んだ複製。lib/news-clone.ts で
-  // スクリプト除去・相対URLの絶対化まで済ませたHTML断片。設定されている間は
-  // TEMPLATE_LAYOUTS.news の固定テンプレートではなくこちらを描画する。
-  newsReferenceUrl?: string; newsCloneHeadExtra?: string; newsCloneBodyHtml?: string; newsCloneTitle?: string;
+  // 「リンクカード」モードの「サイトをコピー」機能専用: 参考サイトのHTML/CSSを
+  // 取り込んだ複製。lib/site-clone.ts でスクリプト除去・相対URLの絶対化まで
+  // 済ませたHTML断片。設定されている間は通常のリンクカード(白い遷移ページ/
+  // ダイアログ)ではなくこちらを描画する。
+  siteCloneUrl?: string; siteCloneHeadExtra?: string; siteCloneBodyHtml?: string; siteCloneTitle?: string;
 };
 export type TemplateSettings = Partial<Record<TemplateMode, TemplateOptions>>;
 export const LINK_CARD_DEFAULT_DIALOG = '"Tiktok" で開きますか？';
@@ -139,11 +140,11 @@ body{background:#000;color:#fff}
 <style>${styles}</style></head><body>${body}${tracking}${liveScript}</body></html>`;
 }
 
-// 参考サイトの複製(lib/news-clone.ts で生成済みのHTML断片)をそのまま描画する。
+// 「サイトをコピー」(lib/site-clone.ts で生成済みのHTML断片)をそのまま描画する。
 // 本文はすでにスクリプト除去・相対URLの絶対化が済んだ信頼できる断片として扱う。
 // プレビュー/本番どちらでも、リンクやボタンは無効化してタップでの離脱を防ぎ、
-// スクロール(またはホイール/タッチ操作)を検知した時点で遷移先へリダイレクトする。
-function renderNewsCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview: boolean): string {
+// スクロール/ホイール/タップ/クリックいずれかを検知した時点で遷移先へリダイレクトする。
+function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview: boolean): string {
   const destinationJson = JSON.stringify(safeUrl(d.tiktokUrl) || '#');
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
   const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
@@ -162,20 +163,22 @@ function renderNewsCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   })();</script>`;
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="article"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
-${o.newsCloneHeadExtra ? `<style>${o.newsCloneHeadExtra}</style>` : ''}
-${guardCss}</head><body>${o.newsCloneBodyHtml || ''}${scrollRedirect}</body></html>`;
+${o.siteCloneHeadExtra ? `<style>${o.siteCloneHeadExtra}</style>` : ''}
+${guardCss}</head><body>${o.siteCloneBodyHtml || ''}${scrollRedirect}</body></html>`;
 }
 
 export function renderAlternateViewerHtml(
   d: TemplateData,
   { preview = false, editorToken = '', focusRows = false }: { preview?: boolean; editorToken?: string; focusRows?: boolean } = {}
 ): string {
-  if (d.templateMode === 'link-card') return renderLinkCardViewerHtml(d, preview);
+  if (d.templateMode === 'link-card') {
+    const lcOpts = d.templateSettings?.['link-card'] ?? {};
+    if (lcOpts.siteCloneBodyHtml) return renderSiteCloneViewerHtml(d, lcOpts, preview);
+    return renderLinkCardViewerHtml(d, preview);
+  }
   const mode = d.templateMode === 'tiktok' ? 'news' : d.templateMode;
-  const o0 = { ...defaultTemplateOptions(mode, d), ...d.templateSettings?.[mode] };
-  if (mode === 'news' && o0.newsCloneBodyHtml) return renderNewsCloneViewerHtml(d, o0, preview);
   const layout = TEMPLATE_LAYOUTS[mode] ?? TEMPLATE_LAYOUTS.news;
-  const o = o0;
+  const o = { ...defaultTemplateOptions(mode, d), ...d.templateSettings?.[mode] };
   const destination = safeUrl(d.tiktokUrl) || '#';
   const image = safeUrl(d.backgroundUrl || d.ogpImageUrl, preview);
   const avatar = safeUrl(d.avatarUrl, preview) || image;

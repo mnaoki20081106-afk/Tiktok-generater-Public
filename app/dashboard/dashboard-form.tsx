@@ -137,6 +137,7 @@ export function DashboardForm({
     const previewCol = $('previewCol');
     const iconField = $('iconField');
     const ogpTitleInput = $<HTMLInputElement>('ogpTitle');
+    const ogpTitleCopiedBadge = $('ogpTitleCopiedBadge');
     const ogpCardTypeInput = $<HTMLSelectElement>('ogpCardType');
     const ogpCardDomainInput = $<HTMLInputElement>('ogpCardDomain');
     const ogpCardDomainField = $('ogpCardDomainField');
@@ -789,6 +790,10 @@ export function DashboardForm({
 
     function renderModeFields() {
       modeFields.replaceChildren();
+      // リンクカードの「サイトをコピー」が有効な間は、取得時に自動で上書きした
+      // OGPタイトルが「サイトからコピー」由来だと分かるようにバッジを出す。
+      // OGPタイトルはモード共通のフィールドなので、表示中のモードに関わらず判定する。
+      ogpTitleCopiedBadge.hidden = !templateSettings['link-card']?.siteCloneBodyHtml;
       const mode = templateMode.value as TemplateMode;
       modeFields.hidden = mode === 'tiktok';
       if (mode === 'tiktok') return;
@@ -811,6 +816,91 @@ export function DashboardForm({
         wrap.append(input, document.createTextNode(label)); modeFields.append(wrap);
       }
       if (mode === 'link-card') {
+        // ===== サイトをコピー =====
+        const clonePanel = document.createElement('div'); clonePanel.className = styles.youtubeAutoPanel;
+        const cloneTitle = document.createElement('strong'); cloneTitle.textContent = 'サイトをコピー';
+        const cloneText = document.createElement('p');
+        cloneText.textContent = 'URLを入力して取得すると、そのサイトとほぼ同じ見た目のページを作成します。公開ページはリンクやボタンを無効化し、画面のどこかをタップ/クリックするか、スクロール（ホイール/タッチ操作を含む）すると即座にリダイレクト先へ移動します。ダイアログ設定は使用しません。';
+        const urlWrap = document.createElement('label'); urlWrap.className = styles.field;
+        const urlCaption = document.createElement('span'); urlCaption.className = styles.fl; urlCaption.textContent = 'コピーするサイトのURL';
+        const urlInput = document.createElement('input'); urlInput.type = 'text';
+        urlInput.placeholder = 'https://example.com/';
+        urlInput.value = options.siteCloneUrl || '';
+        urlInput.addEventListener('input', () => { options.siteCloneUrl = urlInput.value; saveState(); });
+        urlWrap.append(urlCaption, urlInput);
+        const cloneStatus = document.createElement('p'); cloneStatus.className = styles.youtubeAutoStatus;
+        const showCloneNotice = (notice: typeof newsCloneNotice) => {
+          newsCloneNotice = notice;
+          cloneStatus.hidden = !notice;
+          cloneStatus.textContent = notice?.text || '';
+          cloneStatus.dataset.type = notice?.type || '';
+        };
+        showCloneNotice(newsCloneNotice);
+        const actions = document.createElement('div'); actions.className = styles.youtubeAutoActions;
+        const hasClone = Boolean(options.siteCloneBodyHtml);
+        const fetchBtn = document.createElement('button'); fetchBtn.type = 'button'; fetchBtn.className = styles.fileBtn;
+        fetchBtn.textContent = hasClone ? '再取得して上書きする' : '取得する';
+        fetchBtn.addEventListener('click', async () => {
+          const target = urlInput.value.trim();
+          if (!target) { showCloneNotice({ text: 'URLを入力してください。', type: 'err' }); return; }
+          fetchBtn.disabled = true; fetchBtn.textContent = '取得中...';
+          showCloneNotice({ text: 'サイトを取得しています…', type: 'loading' });
+          setStatusMsg({ text: 'サイトを取得中...' });
+          try {
+            const response = await fetch('/api/site-clone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: target }) });
+            const data = await response.json().catch(() => null) as {
+              headExtra?: string; bodyHtml?: string; title?: string; error?: string;
+              ogTitle?: string; ogDescription?: string; ogImageDataUrl?: string;
+            } | null;
+            if (!response.ok || !data?.bodyHtml) throw new Error(data?.error || 'サイトを取得できませんでした。');
+            options.siteCloneUrl = target;
+            options.siteCloneHeadExtra = data.headExtra || '';
+            options.siteCloneBodyHtml = data.bodyHtml;
+            options.siteCloneTitle = data.title || '';
+            // OGP(タイトル・説明・画像)も参考サイトの内容で上書きする。保存後は通常の
+            // OGPタイトル/説明/画像欄として普通に編集できるので、ユーザーが好きに上書き可能。
+            if (data.ogTitle) ogpTitleInput.value = data.ogTitle;
+            if (data.ogDescription) { descText = data.ogDescription; renderDesc(); }
+            if (data.ogImageDataUrl) {
+              try {
+                const ogBlob = await (await fetch(data.ogImageDataUrl)).blob();
+                state.ogp = { kind: 'new', blob: ogBlob };
+                await putDraftImage(scopeKey, 'ogp', ogBlob);
+                const span = ogpLabel.querySelector('span');
+                if (span) span.textContent = '✓ 入力済み(サイトからコピー)';
+                ogpLabel.classList.add(styles.selected);
+                await runOgpCheck();
+              } catch { /* OGP画像の取り込みに失敗しても本文の複製は成功として扱う */ }
+            }
+            showCloneNotice(null);
+            saveState(); renderModeFields(); syncAlternatePreview(); check();
+            setStatusMsg({ text: 'サイトの見た目とOGP(タイトル/説明/画像)を取り込みました', type: 'ok' });
+          } catch (error) {
+            fetchBtn.disabled = false; fetchBtn.textContent = hasClone ? '再取得して上書きする' : '取得する';
+            const message = error instanceof Error ? error.message : 'サイトを取得できませんでした。';
+            showCloneNotice({ text: `取得できませんでした: ${message}`, type: 'err' });
+            setStatusMsg({ text: `エラー: ${message}`, type: 'err' });
+          }
+        });
+        actions.append(fetchBtn);
+        if (hasClone) {
+          const clearBtn = document.createElement('button'); clearBtn.type = 'button'; clearBtn.className = styles.fileBtn;
+          clearBtn.textContent = 'コピーを削除して通常のリンクカードに戻す';
+          clearBtn.addEventListener('click', () => {
+            delete options.siteCloneHeadExtra; delete options.siteCloneBodyHtml; delete options.siteCloneTitle;
+            saveState(); renderModeFields(); syncAlternatePreview();
+          });
+          actions.append(clearBtn);
+        }
+        clonePanel.append(cloneTitle, cloneText, urlWrap, actions, cloneStatus);
+        modeFields.append(clonePanel);
+        if (hasClone) {
+          const okHint = document.createElement('p'); okHint.className = styles.hint;
+          okHint.textContent = `取り込み済み: ${options.siteCloneTitle || options.siteCloneUrl}`;
+          modeFields.append(okHint);
+        }
+
+        // ===== 「開きますか？」ダイアログ(サイトをコピー中はグレーアウトして無効化) =====
         const toggleWrap = document.createElement('label'); toggleWrap.className = styles.checkRow;
         const toggleInput = document.createElement('input'); toggleInput.type = 'checkbox';
         toggleInput.checked = options.showDialog === true;
@@ -828,8 +918,13 @@ export function DashboardForm({
 
         const hint = document.createElement('p'); hint.className = styles.hint;
         function syncHint() {
-          textWrap.hidden = !toggleInput.checked;
-          hint.textContent = toggleInput.checked
+          textWrap.hidden = !toggleInput.checked || hasClone;
+          toggleWrap.style.opacity = hasClone ? '.4' : '';
+          toggleInput.disabled = hasClone;
+          textInput.disabled = hasClone;
+          hint.textContent = hasClone
+            ? '「サイトをコピー」が有効な間、このダイアログ設定は使用されません。'
+            : toggleInput.checked
             ? `白い遷移ページ上に HTML で描いた確認ダイアログを表示します。空欄にすると既定（${LINK_CARD_DEFAULT_DIALOG}）に戻ります。`
             : '公開ページは真っ白なページとして表示され、どこかをタップするとリダイレクト先の URL に遷移します。';
         }
@@ -934,92 +1029,6 @@ export function DashboardForm({
           const autoHint = document.createElement('p'); autoHint.className = styles.hint;
           autoHint.textContent = 'メイン動画の文字や画像はプレビューを直接タップして編集できます。関連動画を個別修正する場合は「詳細入力」へ切り替えてください。';
           modeFields.append(autoHint);
-          return;
-        }
-      }
-      if (mode === 'news') {
-        const clonePanel = document.createElement('div'); clonePanel.className = styles.youtubeAutoPanel;
-        const cloneTitle = document.createElement('strong'); cloneTitle.textContent = '参考サイトから見た目を複製';
-        const cloneText = document.createElement('p');
-        cloneText.textContent = 'URLを入力して取得すると、そのサイトとほぼ同じ見た目のページを作成します。公開ページはリンクやボタンを無効化し、スクロール（またはホイール/タッチ操作）を検知した時点でリダイレクト先へ移動します。';
-        const urlWrap = document.createElement('label'); urlWrap.className = styles.field;
-        const urlCaption = document.createElement('span'); urlCaption.className = styles.fl; urlCaption.textContent = '参考サイトURL';
-        const urlInput = document.createElement('input'); urlInput.type = 'text';
-        urlInput.placeholder = 'https://example.com/article/123';
-        urlInput.value = options.newsReferenceUrl || '';
-        urlInput.addEventListener('input', () => { options.newsReferenceUrl = urlInput.value; saveState(); });
-        urlWrap.append(urlCaption, urlInput);
-        const cloneStatus = document.createElement('p'); cloneStatus.className = styles.youtubeAutoStatus;
-        const showCloneNotice = (notice: typeof newsCloneNotice) => {
-          newsCloneNotice = notice;
-          cloneStatus.hidden = !notice;
-          cloneStatus.textContent = notice?.text || '';
-          cloneStatus.dataset.type = notice?.type || '';
-        };
-        showCloneNotice(newsCloneNotice);
-        const actions = document.createElement('div'); actions.className = styles.youtubeAutoActions;
-        const hasClone = Boolean(options.newsCloneBodyHtml);
-        const fetchBtn = document.createElement('button'); fetchBtn.type = 'button'; fetchBtn.className = styles.fileBtn;
-        fetchBtn.textContent = hasClone ? '再取得して上書きする' : '取得する';
-        fetchBtn.addEventListener('click', async () => {
-          const target = urlInput.value.trim();
-          if (!target) { showCloneNotice({ text: 'URLを入力してください。', type: 'err' }); return; }
-          fetchBtn.disabled = true; fetchBtn.textContent = '取得中...';
-          showCloneNotice({ text: 'サイトを取得しています…', type: 'loading' });
-          setStatusMsg({ text: '参考サイトを取得中...' });
-          try {
-            const response = await fetch('/api/news-clone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: target }) });
-            const data = await response.json().catch(() => null) as {
-              headExtra?: string; bodyHtml?: string; title?: string; error?: string;
-              ogTitle?: string; ogDescription?: string; ogImageDataUrl?: string;
-            } | null;
-            if (!response.ok || !data?.bodyHtml) throw new Error(data?.error || 'サイトを取得できませんでした。');
-            options.newsReferenceUrl = target;
-            options.newsCloneHeadExtra = data.headExtra || '';
-            options.newsCloneBodyHtml = data.bodyHtml;
-            options.newsCloneTitle = data.title || '';
-            // OGP(タイトル・説明・画像)も参考サイトの内容で上書きする。保存後は通常の
-            // OGPタイトル/説明/画像欄として普通に編集できるので、ユーザーが好きに上書き可能。
-            if (data.ogTitle) ogpTitleInput.value = data.ogTitle;
-            if (data.ogDescription) { descText = data.ogDescription; renderDesc(); }
-            if (data.ogImageDataUrl) {
-              try {
-                const ogBlob = await (await fetch(data.ogImageDataUrl)).blob();
-                state.ogp = { kind: 'new', blob: ogBlob };
-                await putDraftImage(scopeKey, 'ogp', ogBlob);
-                const span = ogpLabel.querySelector('span');
-                if (span) span.textContent = '参考サイトの画像';
-                ogpLabel.classList.add(styles.selected);
-                await runOgpCheck();
-              } catch { /* OGP画像の取り込みに失敗しても本文の複製は成功として扱う */ }
-            }
-            showCloneNotice(null);
-            saveState(); renderModeFields(); syncAlternatePreview(); check();
-            setStatusMsg({ text: '参考サイトの見た目とOGP(タイトル/説明/画像)を取り込みました', type: 'ok' });
-          } catch (error) {
-            fetchBtn.disabled = false; fetchBtn.textContent = hasClone ? '再取得して上書きする' : '取得する';
-            const message = error instanceof Error ? error.message : 'サイトを取得できませんでした。';
-            showCloneNotice({ text: `取得できませんでした: ${message}`, type: 'err' });
-            setStatusMsg({ text: `エラー: ${message}`, type: 'err' });
-          }
-        });
-        actions.append(fetchBtn);
-        if (hasClone) {
-          const clearBtn = document.createElement('button'); clearBtn.type = 'button'; clearBtn.className = styles.fileBtn;
-          clearBtn.textContent = '複製を削除して通常のテンプレートに戻す';
-          clearBtn.addEventListener('click', () => {
-            delete options.newsCloneHeadExtra; delete options.newsCloneBodyHtml; delete options.newsCloneTitle;
-            saveState(); renderModeFields(); syncAlternatePreview();
-          });
-          actions.append(clearBtn);
-        }
-        clonePanel.append(cloneTitle, cloneText, urlWrap, actions, cloneStatus);
-        modeFields.append(clonePanel);
-        if (hasClone) {
-          const okHint = document.createElement('p'); okHint.className = styles.hint;
-          okHint.textContent = `取り込み済み: ${options.newsCloneTitle || options.newsReferenceUrl}`;
-          modeFields.append(okHint);
-          appendTemplateImagePickers();
           return;
         }
       }
@@ -2198,7 +2207,10 @@ export function DashboardForm({
             <div className={styles.field}>
               <label className={styles.fl}>
                 OGPタイトル{' '}
-                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSシェア時のタイトル)</span>
+                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSシェア時のタイトル)</span>{' '}
+                <span data-id="ogpTitleCopiedBadge" style={{ color: '#8fe3c0', fontWeight: 600 }} hidden>
+                  ✓ 入力済み(サイトからコピー)
+                </span>
               </label>
               <input type="text" data-id="ogpTitle" placeholder="例: 俺の動画見て / ickP2b4K・Gofile" />
             </div>

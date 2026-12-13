@@ -1,9 +1,9 @@
 import { parseHTML } from 'linkedom';
 
 /**
- * 「ニュース」モードの参考サイト複製機能。指定URLのHTML/CSSを取得し、
+ * 「リンクカード」モードの「サイトをコピー」機能。指定URLのHTML/CSSを取得し、
  * スクリプトを除去した上で見た目だけを再現する静的な断片(head用CSS + body)を返す。
- * 出力はそのまま lib/template-viewer.ts の renderNewsCloneViewerHtml に渡され、
+ * 出力はそのまま lib/template-viewer.ts の renderSiteCloneViewerHtml に渡され、
  * エスケープせず直接HTMLとして埋め込まれるため、この時点で確実に無害化しておくこと
  * (script/noscript/base削除、on*属性削除、javascript:リンク除去)。
  */
@@ -17,17 +17,17 @@ const MAX_OG_IMAGE_BYTES = 8 * 1024 * 1024;
 
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
-export class NewsCloneError extends Error {}
+export class SiteCloneError extends Error {}
 
 function assertPublicHttpUrl(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new NewsCloneError('URLの形式が正しくありません。');
+    throw new SiteCloneError('URLの形式が正しくありません。');
   }
   if (!['http:', 'https:'].includes(url.protocol)) {
-    throw new NewsCloneError('http または https のURLを指定してください。');
+    throw new SiteCloneError('http または https のURLを指定してください。');
   }
   const host = url.hostname.toLowerCase();
   const isPrivate =
@@ -41,7 +41,7 @@ function assertPublicHttpUrl(raw: string): URL {
     /^192\.168\./.test(host) ||
     /^169\.254\./.test(host) ||
     /^172\.(1[6-9]|2\d|3[01])\./.test(host);
-  if (isPrivate) throw new NewsCloneError('このURLは取得できません。');
+  if (isPrivate) throw new SiteCloneError('このURLは取得できません。');
   return url;
 }
 
@@ -54,9 +54,9 @@ async function fetchWithCap(url: string, accept: string, maxBytes: number): Prom
       headers: { 'User-Agent': UA, Accept: accept },
     });
   } catch {
-    throw new NewsCloneError('サイトに接続できませんでした。');
+    throw new SiteCloneError('サイトに接続できませんでした。');
   }
-  if (!res.ok) throw new NewsCloneError(`取得に失敗しました(HTTP ${res.status})。`);
+  if (!res.ok) throw new SiteCloneError(`取得に失敗しました(HTTP ${res.status})。`);
   const reader = res.body?.getReader();
   if (!reader) return await res.text();
   const chunks: Uint8Array[] = [];
@@ -67,7 +67,7 @@ async function fetchWithCap(url: string, accept: string, maxBytes: number): Prom
     total += value.byteLength;
     if (total > maxBytes) {
       await reader.cancel().catch(() => {});
-      throw new NewsCloneError('ページが大きすぎます。');
+      throw new SiteCloneError('ページが大きすぎます。');
     }
     chunks.push(value);
   }
@@ -194,7 +194,7 @@ function sanitizeDocument(document: Document) {
   }
 }
 
-export interface NewsCloneResult {
+export interface SiteCloneResult {
   headExtra: string;
   bodyHtml: string;
   title: string;
@@ -208,7 +208,7 @@ export interface NewsCloneResult {
   ogImageDataUrl: string;
 }
 
-export async function fetchNewsClone(rawUrl: string): Promise<NewsCloneResult> {
+export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
   const pageUrl = assertPublicHttpUrl(rawUrl.trim());
   const html = await fetchWithCap(pageUrl.href, 'text/html,application/xhtml+xml,*/*;q=0.8', MAX_HTML_BYTES);
   const { document } = parseHTML(html);
@@ -260,7 +260,7 @@ export async function fetchNewsClone(rawUrl: string): Promise<NewsCloneResult> {
   const ogImageDataUrl = image ? (await fetchOgImageDataUrl(image, MAX_OG_IMAGE_BYTES)) || '' : '';
 
   const bodyHtml = document.body ? document.body.innerHTML : '';
-  if (!bodyHtml.trim()) throw new NewsCloneError('ページの本文を取得できませんでした。');
+  if (!bodyHtml.trim()) throw new SiteCloneError('ページの本文を取得できませんでした。');
 
   return {
     headExtra: styleParts.join('\n'),

@@ -1,5 +1,6 @@
 import { previewEditorHtml } from './template-preview-editor.ts';
 import { TEMPLATE_LAYOUTS } from './template-layouts.ts';
+import { REDIRECT_SCRIPT } from './site-clone-redirect.generated.ts';
 
 export type TemplateMode = 'link-card' | 'news' | 'instagram' | 'instagram-live' | 'live' | 'x' | 'tiktok' | 'youtube' | 'file';
 export type TemplateRow = {
@@ -160,37 +161,13 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   //   本家でもその状態(例: Yahooの選択検索ポップアップ #yjSearchPop は visibility:hidden)。
   //   強制表示するとロゴ上に「Yahoo!検索」の帯が出てしまうため対象外にする。
   const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
-  // タップ(click)は「サイトをコピー」導入前の通常のリンクカードと全く同じ
-  // window.location.href への単純な遷移。スクロールでの自動遷移も同じgo()
-  // 関数を使って行う(window.topや location.href=dest のような別経路は使わない)。
-  const tapRedirect = preview ? '' : `<script>(function(){
-    var href=${hrefJson};
-    var tapped=false;
-    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=href}catch(e){}}
-    document.addEventListener('click',go);
-    // タップは touchstart→touchend→click の順に来て、最後の click(ユーザー操作扱い)からの
-    // go() でiOSがアプリを開く。スワイプには click が無いため、指を離した touchend(同じく
-    // ユーザー操作扱い)で go() をもう一度呼び、タップと同じ「操作の最後で遷移」に揃える。
-    // タッチ操作のあとは scroll/touchmove(ユーザー操作扱いでない)からの go() で
-    // 遷移を上書きしないよう、それらはタッチが一度も無い環境(PCのホイール等)でだけ使う。
-    var touched=false;
-    // 実機(iOS)では「ネイティブスクロールが起きたあとの touchend」はアプリを開く操作と
-    // みなされなかった。そこでネイティブスクロールは止め(touchmove を preventDefault)、
-    // 代わりに指の移動量だけJSでスクロールさせる。見た目は通常どおり動き、iOSから見ると
-    // スワイプは「触れて離す」タップに近い操作のままになる。内側スクロール要素にも対応。
-    var sx=0,sy=0,scroller=null;
-    function findScroller(el){for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentElement){var cs=getComputedStyle(el);if((/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight)||(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth))return el;}return null;}
-    // touchstart では遷移しない。ここで go() すると(ユーザー操作扱いでないため)Webページへの
-    // 遷移が先に始まり、長いスワイプの途中で完了して touchend の go()(アプリを開ける)まで
-    // 届かなくなる(実機で確認)。遷移は touchend / click でだけ行う。
-    window.addEventListener('touchstart',function(e){touched=true;var t=e.touches[0];if(t){sx=t.clientX;sy=t.clientY;}scroller=findScroller(e.target);},{passive:true,capture:true});
-    window.addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();var t=e.touches[0];if(!t)return;var dx=sx-t.clientX,dy=sy-t.clientY;sx=t.clientX;sy=t.clientY;if(scroller){scroller.scrollLeft+=dx;scroller.scrollTop+=dy;}else{window.scrollBy(dx,dy);}},{passive:false,capture:true});
-    window.addEventListener('touchend',go,{passive:true,capture:true});
-    window.addEventListener('touchcancel',go,{passive:true,capture:true});
-    var startY=window.scrollY||document.documentElement.scrollTop||0;
-    window.addEventListener('scroll',function(){ if(touched)return; var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true,capture:true});
-    window.addEventListener('wheel',function(){ if(!touched)go(); },{passive:true});
-  })();</script>`;
+  // スクロール/スワイプ/タップでの自動リダイレクト。ロジック本体は難読化済みで
+  // lib/site-clone-redirect.generated.ts(元は scripts/redirect/redirect.source.js)。
+  // 設定(遷移先 href と slug)だけを window.__plc として外から渡す。
+  // 配信JSからは addEventListener / touchend / location.href 等が文字列として読めない。
+  const tapRedirect = preview
+    ? ''
+    : `<script>window.__plc={h:${hrefJson},s:${slugJson}};${REDIRECT_SCRIPT}</script>`;
   // Yahoo!ニュースのピックアップは「記事全文を読む」ボタンの本来位置が画面外のとき、
   // JSでボタンを画面下に固定し、白い box-shadow で上の内容をフェードさせる
   // (本家 pickup.js の #uamods-readmore viewCheck)。複製では元サイトのJSを実行しないため、

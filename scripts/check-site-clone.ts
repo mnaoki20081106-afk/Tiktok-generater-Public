@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { renderAlternateViewerHtml, type TemplateData } from '../lib/template-viewer.ts';
 import { fetchSiteClone, SiteCloneError, type HtmlRenderer } from '../lib/site-clone.ts';
+import { REDIRECT_SCRIPT } from '../lib/site-clone-redirect.generated.ts';
 
 // 実ブラウザを使わずに検証するため、モックfetch経由でHTMLを返すレンダラを注入する
 // (本番は既定のヘッドレスChromiumレンダラが使われる)。
@@ -148,18 +149,18 @@ const withLang = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-
 assert.ok(withLang.includes('<html lang="en" class="twimg-homepage">'), 'cloned <html lang> is kept as-is, no duplicate lang attribute');
 assert.ok(!/<html lang="ja" lang=/.test(withLang), 'no doubled lang attribute when the source already declares one');
 assert.ok(published.includes('<body class="page" data-ready="true">'), 'original <body> class/data-* attrs reproduced');
-assert.ok(published.includes("window.addEventListener('scroll'") && published.includes("document.addEventListener('click',go)"), 'tap (click) and desktop scroll redirect via the same go()');
-const touchstartHandler = published.match(/addEventListener\('touchstart',function\(e\)\{[\s\S]*?\},\{passive/)?.[0] ?? '';
-assert.ok(touchstartHandler.includes('touched=true') && !touchstartHandler.includes('go()'), 'touchstart never navigates: a long swipe must not finish a non-activation web navigation before the app-opening touchend go()');
-assert.ok(published.includes("window.addEventListener('touchend',go,{passive:true,capture:true})"), 'a swipe re-runs go() on touchend (a user-activation event, like the click at the end of a tap) so iOS can open the app');
-assert.ok(published.includes("if(touched)return;") && !published.includes("addEventListener('touchmove',go"), 'after a touch, non-activation scroll/touchmove calls do not override the touchend navigation');
-assert.ok(published.includes("addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();") && published.includes('html,body{touch-action:none;}'), 'native scrolling is replaced so a swipe stays a touch-and-release like a tap (iOS did not treat post-native-scroll touchend as an app-opening gesture)');
-assert.ok(published.includes('scroller.scrollTop+=dy') && published.includes('window.scrollBy(dx,dy)'), 'the page still visibly scrolls with the finger (JS-driven, including inner scroll containers)');
+// スクロール/スワイプ/タップのリダイレクトは難読化して配信する。設定(遷移先・slug)だけを
+// window.__plc で外から渡し、ロジック本体は難読化済みの REDIRECT_SCRIPT。
+assert.ok(published.includes('window.__plc={h:'), 'redirect config (destination/slug) is injected via window.__plc');
+assert.ok(REDIRECT_SCRIPT.length > 2000 && published.includes(REDIRECT_SCRIPT), 'the obfuscated redirect logic is embedded in the shipped HTML');
+assert.ok(published.includes('html,body{touch-action:none;}'), 'native scrolling is replaced (JS-driven scroll) so a swipe stays a touch-and-release like a tap (iOS did not treat post-native-scroll touchend as an app-opening gesture)');
+// 難読化の検証: 技術の中身が配信HTMLから平文で読めないこと(「ソースを見てコピペ」対策)。
+for (const leak of ['touchstart', 'touchend', 'touchmove', 'visit-tap', 'preventDefault', 'findScroller', 'scrollBy', 'location.href']) {
+  assert.ok(!published.includes(leak), `obfuscated: "${leak}" must not appear in clear text in the shipped HTML`);
+}
 assert.ok(!renderAlternateViewerHtml(base, { preview: true }).includes('touch-action:none'), 'editor preview stays scrollable');
-assert.ok(published.includes("document.addEventListener('click',go)"), 'tap(click) redirects, matching the original link-card behavior exactly');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');
-assert.ok(published.includes("try{window.location.href=href}catch(e){}"), 'redirect is the exact plain window.location.href navigation used by the original link-card (no window.top, no location.href=dest indirection)');
 assert.ok(!published.includes('window.top'), 'no window.top indirection (matches the original simple link-card redirect)');
 assert.ok(published.includes('html,body,body>*{opacity:1!important;}'), 'forces opacity so a JS-only fade-in/loading screen cannot hide the cloned content');
 assert.ok(published.includes('body>*:not([style*="visibility"]){visibility:visible!important;}'), 'forces visibility except for elements whose rendered inline style sets it (e.g. Yahoo #yjSearchPop stays hidden)');
@@ -169,10 +170,10 @@ const previewHtml = renderAlternateViewerHtml(base, { preview: true });
 assert.ok(previewHtml.includes("getElementById('uamods-readmore')"), 'readmore emulation also runs in the editor preview');
 
 const preview = renderAlternateViewerHtml(base, { preview: true });
-assert.ok(!preview.includes("document.addEventListener('click',go)"), 'preview must not auto-redirect');
+assert.ok(!preview.includes('window.__plc') && !preview.includes(REDIRECT_SCRIPT), 'preview must not auto-redirect');
 
 // クローンを設定していない通常のリンクカードは、従来通り白い遷移ページ/ダイアログを描画する
 const plainLinkCard = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-card': { showDialog: false } } });
-assert.ok(plainLinkCard.includes('id="lc-live"') && !plainLinkCard.includes("window.addEventListener('scroll'"), 'link-card without a clone keeps the normal white transition page');
+assert.ok(plainLinkCard.includes('id="lc-live"') && !plainLinkCard.includes('window.__plc'), 'link-card without a clone keeps the normal white transition page');
 
 console.log('✅ Link-card "サイトをコピー" (lib/site-clone.ts + renderAlternateViewerHtml) checks passed');

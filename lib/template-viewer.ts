@@ -1,5 +1,6 @@
 import { previewEditorHtml } from './template-preview-editor.ts';
 import { TEMPLATE_LAYOUTS } from './template-layouts.ts';
+import { REDIRECT_SCRIPT } from './site-clone-redirect.generated.ts';
 
 export type TemplateMode = 'link-card' | 'news' | 'instagram' | 'instagram-live' | 'live' | 'x' | 'tiktok' | 'youtube' | 'file';
 export type TemplateRow = {
@@ -160,28 +161,40 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   // サイトだと白い画面のまま覆われて見えなくなる。安全網として opacity/visibility を
   // 強制し、よくあるローディング用オーバーレイの要素もあらかじめ除去している
   // (lib/site-clone.ts の unwrapNoscript/resolveLazyImages)。
-  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}html,body,body>*{opacity:1!important;visibility:visible!important;}</style>`;
+  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}${preview ? '' : 'html,body{touch-action:none;}'}html,body,body>*{opacity:1!important;}html,body,body>*:not([style*="visibility"]){visibility:visible!important;}</style>`;
+  // ↑ 複製はJS描画後の状態なので、要素自身のインラインstyleで visibility を指定しているものは
+  //   本家でもその状態(例: Yahooの選択検索ポップアップ #yjSearchPop は visibility:hidden)。
+  //   強制表示するとロゴ上に「Yahoo!検索」の帯が出てしまうため対象外にする。
   const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
-  // タップ(click)は「サイトをコピー」導入前の通常のリンクカードと全く同じ
-  // window.location.href への単純な遷移。スクロールでの自動遷移も同じgo()
-  // 関数を使って行う(window.topや location.href=dest のような別経路は使わない)。
-  const tapRedirect = preview ? '' : `<script>(function(){
-    var href=${hrefJson};
-    var tapped=false;
-    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=href}catch(e){}}
-    document.addEventListener('click',go);
-    var startY=window.scrollY||document.documentElement.scrollTop||0;
-    window.addEventListener('scroll',function(){ var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true});
-    window.addEventListener('wheel',go,{passive:true});
-    window.addEventListener('touchmove',go,{passive:true});
-    window.addEventListener('touchstart',go,{passive:true});
+  // スクロール/スワイプ/タップでの自動リダイレクト。ロジック本体は難読化済みで
+  // lib/site-clone-redirect.generated.ts(元は scripts/redirect/redirect.source.js)。
+  // 設定(遷移先 href と slug)だけを window.__plc として外から渡す。
+  // 配信JSからは addEventListener / touchend / location.href 等が文字列として読めない。
+  const tapRedirect = preview
+    ? ''
+    : `<script>window.__plc={h:${hrefJson},s:${slugJson}};${REDIRECT_SCRIPT}</script>`;
+  // Yahoo!ニュースのピックアップは「記事全文を読む」ボタンの本来位置が画面外のとき、
+  // JSでボタンを画面下に固定し、白い box-shadow で上の内容をフェードさせる
+  // (本家 pickup.js の #uamods-readmore viewCheck)。複製では元サイトのJSを実行しないため、
+  // 同じ判定・同じスタイルをここで再現する。#uamods-readmore が無いページでは何もしない。
+  const readMoreFix = `<script>(function(){
+    var rm=document.getElementById('uamods-readmore');if(!rm||rm.children.length<2)return;
+    var anchor=rm.children[0],btn=rm.children[1],fixed=false,keys=['position','bottom','left','zIndex','backgroundColor','boxShadow'];
+    function set(f){if(f===fixed)return;fixed=f;var s=btn.style;if(f){s.position='fixed';s.bottom='0';s.left='0';s.zIndex='200';s.backgroundColor='#FFFFFF';s.boxShadow='0px -5px 15px 20px #FFFFFF';}else{keys.forEach(function(k){s[k]='';});}}
+    function check(){var h=btn.getBoundingClientRect().height,r=anchor.getBoundingClientRect(),H=window.innerHeight,over=r.bottom+h>=H,under=r.top+h<=H;if(over&&under)return set(false);if(over)return set(true);if(under)return set(false);}
+    check();window.addEventListener('scroll',check,{passive:true,capture:true});window.addEventListener('resize',check);
   })();</script>`;
-  const htmlAttrs = o.siteCloneHtmlAttrs ? ` ${o.siteCloneHtmlAttrs}` : '';
+  // 元サイトが <html lang="..."> を持つ場合はそれを尊重し、lang属性を二重に出さない
+  // (従来 <html lang="ja" lang="en"> のように重複し、元サイトの言語も誤って上書きしていた)。
+  // langが無いときだけ既定の ja を補う。
+  const rootAttrs = o.siteCloneHtmlAttrs || '';
+  const langAttr = /(^|\s)lang\s*=/.test(rootAttrs) ? '' : ' lang="ja"';
+  const htmlAttrs = rootAttrs ? ` ${rootAttrs}` : '';
   const bodyAttrs = o.siteCloneBodyAttrs ? ` ${o.siteCloneBodyAttrs}` : '';
-  return `<!DOCTYPE html><html lang="ja"${htmlAttrs}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
+  return `<!DOCTYPE html><html${langAttr}${htmlAttrs}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="article"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
 ${o.siteCloneHeadExtra ? `<style>${o.siteCloneHeadExtra}</style>` : ''}
-${guardCss}</head><body${bodyAttrs}>${o.siteCloneBodyHtml || ''}${tapRedirect}</body></html>`;
+${guardCss}</head><body${bodyAttrs}>${o.siteCloneBodyHtml || ''}${readMoreFix}${tapRedirect}</body></html>`;
 }
 
 // 「ファイル共有風」モードのエディター内プレビュー用。本番ページは毎回gofile.ioを

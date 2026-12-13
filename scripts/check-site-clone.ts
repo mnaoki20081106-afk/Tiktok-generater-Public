@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { renderAlternateViewerHtml, type TemplateData } from '../lib/template-viewer.ts';
-import { fetchSiteClone, SiteCloneError } from '../lib/site-clone.ts';
+import { fetchSiteClone, SiteCloneError, type HtmlRenderer } from '../lib/site-clone.ts';
+import { REDIRECT_SCRIPT } from '../lib/site-clone-redirect.generated.ts';
+
+// 実ブラウザを使わずに検証するため、モックfetch経由でHTMLを返すレンダラを注入する
+// (本番は既定のヘッドレスChromiumレンダラが使われる)。
+const staticRenderer: HtmlRenderer = async (pageUrl) => (await fetch(pageUrl.href)).text();
 
 // --- fetchSiteClone: サニタイズ・相対URL絶対化をネットワークなしで検証する ---
 const FIXTURE_HTML = `<!DOCTYPE html><html class="theme-dark" data-x="1"><head><title>テスト記事</title>
@@ -18,6 +23,8 @@ const FIXTURE_HTML = `<!DOCTYPE html><html class="theme-dark" data-x="1"><head><
 <img class="lazy" src="/placeholder.gif" data-src="/real.jpg" data-srcset="/real-2x.jpg 2x">
 <noscript><img src="/noscript-real.jpg" class="ns"></noscript>
 <noscript>JavaScriptを有効にしてください。</noscript>
+<noscript><style>#js-header{display:none}</style></noscript>
+<header id="js-header">JS描画ヘッダー</header>
 <a href="/article/2" onclick="alert(2)">next</a>
 <a href="javascript:alert(3)">bad</a>
 <script>document.write('evil')</script>
@@ -51,7 +58,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 }) as typeof fetch;
 
 try {
-  const result = await fetchSiteClone('https://news.example.test/article/1');
+  const result = await fetchSiteClone('https://news.example.test/article/1', staticRenderer);
   assert.equal(result.title, 'テスト記事', 'title extracted from <title>');
   assert.equal(result.ogTitle, 'OGタイトル', 'og:title extracted for OGP card override');
   assert.equal(result.ogDescription, 'OG説明文です', 'og:description extracted for OGP card override');
@@ -93,12 +100,25 @@ try {
   assert.ok(result.headExtra.includes('https://news.example.test/hero.jpg'), 'stylesheet url() absolutized');
   assert.ok(result.headExtra.includes('@import "https://news.example.test/base.css"'), '@import absolutized');
   assert.ok(result.headExtra.includes('https://news.example.test/bg.png'), 'inline <style> url() absolutized');
+  // <noscript> 内の <style>(JS無効時だけのフォールバックで、JS描画済みの要素を隠す指定)は
+  // CSSに取り込まない。取り込むと本来見えているヘッダー等まで複製側で消えてしまう。
+  assert.ok(
+    !result.headExtra.includes('#js-header{display:none}') && !result.headExtra.includes('#js-header { display: none'),
+    'a <style> inside <noscript> that hides a JS-rendered element is not pulled into the clone CSS'
+  );
 
-  await assert.rejects(() => fetchSiteClone('http://127.0.0.1/secret'), SiteCloneError, 'private hosts are rejected');
-  await assert.rejects(() => fetchSiteClone('ftp://news.example.test/x'), SiteCloneError, 'non-http(s) schemes are rejected');
+  await assert.rejects(() => fetchSiteClone('http://127.0.0.1/secret', staticRenderer), SiteCloneError, 'private hosts are rejected');
+  await assert.rejects(() => fetchSiteClone('ftp://news.example.test/x', staticRenderer), SiteCloneError, 'non-http(s) schemes are rejected');
 
-  const wide = await fetchSiteClone('https://news.example.test/article/2');
+  const wide = await fetchSiteClone('https://news.example.test/article/2', staticRenderer);
   assert.equal(wide.ogCardType, 'large', 'missing twitter:card falls back to og:image aspect ratio (wide -> large)');
+  // contentWarning: 本文が十分あれば無し、ほぼ空(JS描画サイト等で取得失敗)なら警告を返す
+  const richRenderer: HtmlRenderer = async () => '<!DOCTYPE html><html lang="en"><head><title>t</title></head><body><article><h1>記事の見出しです</h1><p>これは十分な長さの本文テキストで、取得に成功したと判断されるべき内容を含んでいます。</p></article></body></html>';
+  const richClone = await fetchSiteClone('https://news.example.test/rich', richRenderer);
+  assert.equal(richClone.contentWarning, '', 'a content-rich clone sets no warning');
+  const emptyRenderer: HtmlRenderer = async () => '<!DOCTYPE html><html lang="en"><head><title>t</title></head><body><div></div></body></html>';
+  const emptyClone = await fetchSiteClone('https://news.example.test/empty', emptyRenderer);
+  assert.ok(emptyClone.contentWarning.length > 0, 'a near-empty clone body produces a content warning');
 } finally {
   globalThis.fetch = originalFetch;
 }
@@ -124,20 +144,36 @@ assert.ok(published.includes('<style>.hero{color:red}</style>'), 'extracted CSS 
 assert.ok(published.includes('<h1>見出し</h1>'), 'cloned body is rendered verbatim');
 assert.ok(published.includes("a,button,input,select,textarea,[onclick],[role=\"button\"]{pointer-events:none!important;}"), 'clone disables clicks on the host page');
 assert.ok(published.includes('<html lang="ja" class="theme-dark" data-x="1">'), 'original <html> class/data-* attrs reproduced so themed CSS selectors still match');
+// 元サイトが lang を持つ場合、lang を二重に出さず元の言語を尊重する(従来 <html lang="ja" lang="en"> になっていた)
+const withLang = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-card': { ...base.templateSettings!['link-card'], siteCloneHtmlAttrs: 'lang="en" class="twimg-homepage"' } } });
+assert.ok(withLang.includes('<html lang="en" class="twimg-homepage">'), 'cloned <html lang> is kept as-is, no duplicate lang attribute');
+assert.ok(!/<html lang="ja" lang=/.test(withLang), 'no doubled lang attribute when the source already declares one');
 assert.ok(published.includes('<body class="page" data-ready="true">'), 'original <body> class/data-* attrs reproduced');
-assert.ok(published.includes("window.addEventListener('scroll'") && published.includes("window.addEventListener('touchmove',go") && published.includes("window.addEventListener('touchstart',go"), 'scroll/touchmove/touchstart all redirect, using the same working go() as tap');
-assert.ok(published.includes("document.addEventListener('click',go)"), 'tap(click) redirects, matching the original link-card behavior exactly');
+// スクロール/スワイプ/タップのリダイレクトは難読化して配信する。設定(遷移先・slug)だけを
+// window.__plc で外から渡し、ロジック本体は難読化済みの REDIRECT_SCRIPT。
+assert.ok(published.includes('window.__plc={h:'), 'redirect config (destination/slug) is injected via window.__plc');
+assert.ok(REDIRECT_SCRIPT.length > 2000 && published.includes(REDIRECT_SCRIPT), 'the obfuscated redirect logic is embedded in the shipped HTML');
+assert.ok(published.includes('html,body{touch-action:none;}'), 'native scrolling is replaced (JS-driven scroll) so a swipe stays a touch-and-release like a tap (iOS did not treat post-native-scroll touchend as an app-opening gesture)');
+// 難読化の検証: 技術の中身が配信HTMLから平文で読めないこと(「ソースを見てコピペ」対策)。
+for (const leak of ['touchstart', 'touchend', 'touchmove', 'visit-tap', 'preventDefault', 'findScroller', 'scrollBy', 'location.href']) {
+  assert.ok(!published.includes(leak), `obfuscated: "${leak}" must not appear in clear text in the shipped HTML`);
+}
+assert.ok(!renderAlternateViewerHtml(base, { preview: true }).includes('touch-action:none'), 'editor preview stays scrollable');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');
-assert.ok(published.includes("try{window.location.href=href}catch(e){}"), 'redirect is the exact plain window.location.href navigation used by the original link-card (no window.top, no location.href=dest indirection)');
 assert.ok(!published.includes('window.top'), 'no window.top indirection (matches the original simple link-card redirect)');
-assert.ok(published.includes('opacity:1!important;visibility:visible!important'), 'forces visibility so a JS-only fade-in/loading screen cannot hide the cloned content');
+assert.ok(published.includes('html,body,body>*{opacity:1!important;}'), 'forces opacity so a JS-only fade-in/loading screen cannot hide the cloned content');
+assert.ok(published.includes('body>*:not([style*="visibility"]){visibility:visible!important;}'), 'forces visibility except for elements whose rendered inline style sets it (e.g. Yahoo #yjSearchPop stays hidden)');
+assert.ok(!/body>\*\{[^}]*visibility:visible/.test(published), 'no unconditional visibility override on body children');
+assert.ok(published.includes("getElementById('uamods-readmore')") && published.includes("s.position='fixed'") && published.includes("0px -5px 15px 20px #FFFFFF"), 'Yahoo readmore button is fixed to the bottom with the white fade shadow when its slot is below the viewport (emulates the original pickup.js viewCheck)');
+const previewHtml = renderAlternateViewerHtml(base, { preview: true });
+assert.ok(previewHtml.includes("getElementById('uamods-readmore')"), 'readmore emulation also runs in the editor preview');
 
 const preview = renderAlternateViewerHtml(base, { preview: true });
-assert.ok(!preview.includes("document.addEventListener('click',go)"), 'preview must not auto-redirect');
+assert.ok(!preview.includes('window.__plc') && !preview.includes(REDIRECT_SCRIPT), 'preview must not auto-redirect');
 
 // クローンを設定していない通常のリンクカードは、従来通り白い遷移ページ/ダイアログを描画する
 const plainLinkCard = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-card': { showDialog: false } } });
-assert.ok(plainLinkCard.includes('id="lc-live"') && !plainLinkCard.includes("window.addEventListener('scroll'"), 'link-card without a clone keeps the normal white transition page');
+assert.ok(plainLinkCard.includes('id="lc-live"') && !plainLinkCard.includes('window.__plc'), 'link-card without a clone keeps the normal white transition page');
 
 console.log('✅ Link-card "サイトをコピー" (lib/site-clone.ts + renderAlternateViewerHtml) checks passed');

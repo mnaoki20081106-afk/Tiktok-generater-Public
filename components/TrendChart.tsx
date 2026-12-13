@@ -3,10 +3,12 @@
 import { useId, useRef, useState } from 'react';
 
 export interface TrendChartPoint {
-  /** UTC: YYYY-MM-DD or YYYY-MM-DDTHH */
+  /** 日本時間: YYYY-MM-DD or YYYY-MM-DDTHH */
   date: string;
   value: number;
   visitors?: number;
+  /** リンク先へ進んだタップ数 */
+  taps?: number;
 }
 
 const WIDTH = 640;
@@ -40,16 +42,19 @@ export function TrendChart({ data, color = '#67e8f9', valueLabel = 'PV' }: {
   const id = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [metric, setMetric] = useState<'both' | 'pv' | 'uu'>('both');
+  const [metric, setMetric] = useState<'both' | 'pv' | 'uu' | 'taps'>('both');
+  const TAP_COLOR = '#fbbf24';
+  const hasTaps = data.some((point) => point.taps !== undefined);
   const [drag, setDrag] = useState<{ start: number; end: number } | null>(null);
   const [selection, setSelection] = useState<{ start: number; end: number } | null>(null);
   const hasVisitors = data.some((point) => point.visitors !== undefined);
-  const showPv = metric !== 'uu' || !hasVisitors;
-  const showUu = metric !== 'pv' && hasVisitors;
-  const { ceiling, ticks } = chartScale(Math.max(0, ...data.flatMap((d) => [showPv ? d.value : 0, showUu ? d.visitors ?? 0 : 0])));
+  const showPv = metric === 'both' || metric === 'pv' || (!hasVisitors && !hasTaps);
+  const showUu = (metric === 'both' || metric === 'uu') && hasVisitors;
+  const showTaps = (metric === 'both' || metric === 'taps') && hasTaps;
+  const { ceiling, ticks } = chartScale(Math.max(0, ...data.flatMap((d) => [showPv ? d.value : 0, showUu ? d.visitors ?? 0 : 0, showTaps ? d.taps ?? 0 : 0])));
   const x = (i: number) => LEFT + (data.length > 1 ? (i / (data.length - 1)) * PLOT_WIDTH : PLOT_WIDTH / 2);
   const y = (v: number) => TOP + PLOT_HEIGHT * (1 - v / ceiling);
-  const path = (field: 'value' | 'visitors') => data.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p[field] ?? 0)}`).join(' ');
+  const path = (field: 'value' | 'visitors' | 'taps') => data.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p[field] ?? 0)}`).join(' ');
   const active = activeIndex === null ? null : data[activeIndex];
   const range = drag && drag.start !== drag.end ? drag : selection;
   const rangeStart = range ? Math.min(range.start, range.end) : 0;
@@ -70,17 +75,18 @@ export function TrendChart({ data, color = '#67e8f9', valueLabel = 'PV' }: {
   return (
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-4 text-xs font-medium">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 whitespace-nowrap text-xs font-medium">
           <span className="flex items-center gap-2"><span className="h-0.5 w-5" style={{ background: color }} />閲覧数（{valueLabel}）</span>
           {hasVisitors && <span className="flex items-center gap-2"><span className="w-5 border-t-2 border-dashed border-teal-300" />訪問者数（UU）</span>}
+          {hasTaps && <span className="flex items-center gap-2"><span className="h-0.5 w-5" style={{ background: TAP_COLOR }} />進んだ回数</span>}
         </div>
-        {hasVisitors && <div className="flex gap-1 rounded-lg bg-[#061320] p-1" aria-label="表示する指標">
-          {(['both', 'pv', 'uu'] as const).map((m) => <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)} className={`rounded-md px-3 py-2 text-xs font-medium ${metric === m ? 'bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 shadow-sm' : 'text-slate-400'}`}>{m === 'both' ? '両方' : m.toUpperCase()}</button>)}
+        {(hasVisitors || hasTaps) && <div className="flex gap-1 rounded-lg bg-[#061320] p-1" aria-label="表示する指標">
+          {(['both', 'pv', 'uu', ...(hasTaps ? ['taps' as const] : [])] as const).map((m) => <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)} className={`rounded-md px-3 py-2 text-xs font-medium ${metric === m ? 'bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 shadow-sm' : 'text-slate-400'}`}>{m === 'both' ? 'すべて' : m === 'taps' ? '進んだ' : m.toUpperCase()}</button>)}
         </div>}
       </div>
       <div className="mb-3 min-h-14 rounded-xl bg-[#0c1c2d] px-4 py-3 text-sm" aria-live="polite" aria-atomic="true">
         {validRange ? <div className="flex flex-wrap items-center justify-between gap-2"><span>{formatChartDate(data[rangeStart].date)} ～ {formatChartDate(data[rangeEnd].date)} · <b>{rangePv.toLocaleString()} {valueLabel}</b></span><button type="button" className="text-xs text-cyan-300 underline" onClick={() => { setSelection(null); setDrag(null); }}>選択解除</button></div>
-          : active ? <span><b>{formatChartDate(active.date)}</b><span className="ml-4 tabular-nums" style={{ color }}>{active.value.toLocaleString()} {valueLabel}</span>{hasVisitors && <span className="ml-4 tabular-nums text-teal-300">{(active.visitors ?? 0).toLocaleString()} UU</span>}</span>
+          : active ? <span><b>{formatChartDate(active.date)}</b><span className="ml-4 tabular-nums" style={{ color }}>{active.value.toLocaleString()} {valueLabel}</span>{hasVisitors && <span className="ml-4 tabular-nums text-teal-300">{(active.visitors ?? 0).toLocaleString()} UU</span>}{hasTaps && <span className="ml-4 tabular-nums" style={{ color: TAP_COLOR }}>{(active.taps ?? 0).toLocaleString()} 回進んだ</span>}</span>
           : <span className="text-slate-400">タップで日時ごとの数値を表示。PCではドラッグで範囲のPVを集計。</span>}
       </div>
       <div className="overflow-x-auto rounded-lg border border-cyan-300/10">
@@ -98,17 +104,18 @@ export function TrendChart({ data, color = '#67e8f9', valueLabel = 'PV' }: {
           {ticks.map((tick) => <g key={tick}><line x1={LEFT} x2={WIDTH - RIGHT} y1={y(tick)} y2={y(tick)} stroke="#20364c" strokeDasharray={tick ? '3 5' : undefined} /><text x={LEFT - 10} y={y(tick) + 4} textAnchor="end" fontSize="11" fill="#9fb4cd">{new Intl.NumberFormat('ja-JP', { notation: 'compact' }).format(tick)}</text></g>)}
           {showPv && <><path d={`${path('value')} L${x(data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${id})`} /><path d={path('value')} stroke={color} fill="none" strokeWidth="2.5" strokeLinejoin="round" /></>}
           {showUu && <path d={path('visitors')} stroke="#5eead4" fill="none" strokeWidth="2.5" strokeDasharray="6 4" strokeLinejoin="round" />}
+          {showTaps && <path d={path('taps')} stroke={TAP_COLOR} fill="none" strokeWidth="2.5" strokeLinejoin="round" />}
           {data.length === 1 && <>{showPv && <circle cx={x(0)} cy={y(data[0].value)} r="4" fill={color} />}{showUu && <circle cx={x(0)} cy={y(data[0].visitors ?? 0)} r="4" fill="#5eead4" />}</>}
           {validRange && <rect x={x(rangeStart)} y={TOP} width={x(rangeEnd) - x(rangeStart)} height={PLOT_HEIGHT} fill={color} fillOpacity=".08" stroke={color} strokeOpacity=".3" />}
-          {active && activeIndex !== null && !validRange && <g><line x1={x(activeIndex)} x2={x(activeIndex)} y1={TOP} y2={y(0)} stroke="#94a3b8" strokeDasharray="4 4" />{showPv && <circle cx={x(activeIndex)} cy={y(active.value)} r="5" fill={color} stroke="#0c1b2d" strokeWidth="2" />}{showUu && <circle cx={x(activeIndex)} cy={y(active.visitors ?? 0)} r="5" fill="#5eead4" stroke="#0c1b2d" strokeWidth="2" />}</g>}
+          {active && activeIndex !== null && !validRange && <g><line x1={x(activeIndex)} x2={x(activeIndex)} y1={TOP} y2={y(0)} stroke="#94a3b8" strokeDasharray="4 4" />{showPv && <circle cx={x(activeIndex)} cy={y(active.value)} r="5" fill={color} stroke="#0c1b2d" strokeWidth="2" />}{showUu && <circle cx={x(activeIndex)} cy={y(active.visitors ?? 0)} r="5" fill="#5eead4" stroke="#0c1b2d" strokeWidth="2" />}{showTaps && <circle cx={x(activeIndex)} cy={y(active.taps ?? 0)} r="5" fill={TAP_COLOR} stroke="#0c1b2d" strokeWidth="2" />}</g>}
           {labelIndices.map((i) => <text key={i} x={x(i)} y={HEIGHT - 14} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fontSize="11" fill="#9fb4cd">{formatChartDate(data[i].date)}</text>)}
         </svg>
       </div>
       {data.every((d) => d.value === 0 && !d.visitors) && <p className="mt-3 text-sm text-slate-400">この期間の記録は0件です。アクセスが記録されると推移が表示されます。</p>}
-      <p className="mt-3 text-xs leading-relaxed text-slate-400">日時はUTC。狭い画面では横スクロールできます。左右キーでも日時を選べます。{hasVisitors && ' UUは各時間・日ごとの重複を除いた訪問者数で、合算しても期間全体のUUにはなりません。'}</p>
+      <p className="mt-3 text-xs leading-relaxed text-slate-400">日時は日本時間。狭い画面では横スクロールできます。左右キーでも日時を選べます。{hasVisitors && ' UUは各時間・日ごとの重複を除いた訪問者数で、合算しても期間全体のUUにはなりません。'}</p>
       <details className="mt-4 border-t border-cyan-300/10 pt-3">
         <summary className="cursor-pointer text-sm font-medium text-cyan-100">数値表を表示</summary>
-        <div className="mt-3 max-h-72 overflow-auto"><table className="w-full text-right text-sm tabular-nums"><caption className="sr-only">日時別アクセス数（UTC）</caption><thead className="sticky top-0 bg-[#0c1c2d]"><tr><th scope="col" className="p-2 text-left">日時</th><th scope="col" className="p-2">{valueLabel}</th>{hasVisitors && <th scope="col" className="p-2">UU</th>}</tr></thead><tbody>{data.map((d) => <tr key={d.date} className="border-t border-cyan-300/10"><th scope="row" className="p-2 text-left font-normal">{formatChartDate(d.date)}</th><td className="p-2">{d.value.toLocaleString()}</td>{hasVisitors && <td className="p-2">{(d.visitors ?? 0).toLocaleString()}</td>}</tr>)}</tbody></table></div>
+        <div className="mt-3 max-h-72 overflow-auto"><table className="w-full text-right text-sm tabular-nums"><caption className="sr-only">日時別アクセス数（日本時間）</caption><thead className="sticky top-0 bg-[#0c1c2d]"><tr><th scope="col" className="p-2 text-left">日時</th><th scope="col" className="p-2">{valueLabel}</th>{hasVisitors && <th scope="col" className="p-2">UU</th>}{hasTaps && <th scope="col" className="p-2">進んだ</th>}</tr></thead><tbody>{data.map((d) => <tr key={d.date} className="border-t border-cyan-300/10"><th scope="row" className="p-2 text-left font-normal">{formatChartDate(d.date)}</th><td className="p-2">{d.value.toLocaleString()}</td>{hasVisitors && <td className="p-2">{(d.visitors ?? 0).toLocaleString()}</td>}{hasTaps && <td className="p-2">{(d.taps ?? 0).toLocaleString()}</td>}</tr>)}</tbody></table></div>
       </details>
     </div>
   );

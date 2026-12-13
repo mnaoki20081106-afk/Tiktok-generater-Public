@@ -137,6 +137,29 @@ export interface PageView {
   viewed_at: string;
 }
 
+export interface LinkTap {
+  [key: string]: unknown;
+  id: number;
+  site_id: string;
+  device_id: string | null;
+  tapped_at: string;
+}
+
+/** 取りこぼし調査用の生アクセスログ(service_role 専用) */
+export interface PageHit {
+  [key: string]: unknown;
+  id: number;
+  site_id: string;
+  hit_at: string;
+  kind: string;
+  user_agent: string | null;
+  had_cookie: boolean;
+  has_device_id: boolean;
+  bot_match: string | null;
+  counted: boolean;
+  referer_host: string | null;
+}
+
 /** Supabaseクライアントに渡すDBスキーマ型 */
 export interface Database {
   public: {
@@ -181,6 +204,18 @@ export interface Database {
         Row: PageView;
         Insert: Partial<PageView> & { site_id: string; device_id: string };
         Update: Partial<PageView>;
+        Relationships: [];
+      };
+      link_taps: {
+        Row: LinkTap;
+        Insert: Partial<LinkTap> & { site_id: string };
+        Update: Partial<LinkTap>;
+        Relationships: [];
+      };
+      page_hits: {
+        Row: PageHit;
+        Insert: Partial<PageHit> & { site_id: string; kind: string; had_cookie: boolean; has_device_id: boolean; counted: boolean };
+        Update: Partial<PageHit>;
         Relationships: [];
       };
     };

@@ -4,8 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { renderViewerHtml, siteToViewerData } from '@/lib/tiktok-viewer';
 import { resolveDestinationUrl } from '@/lib/surprise';
-import { recordPageView } from '@/lib/analytics';
-import { DEVICE_COOKIE } from '@/lib/device';
+import { recordPageHit, recordPageView } from '@/lib/analytics';
+import { DEVICE_COOKIE, HAD_DEVICE_COOKIE_HEADER } from '@/lib/device';
 import { hashClientIp } from '@/lib/request-identity';
 import { resolvePublicSiteOrigin } from '@/lib/site-url';
 
@@ -64,7 +64,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   }
 
   // PV/UU集計用の記録はレスポンス送信をブロックしないよう、応答後に実行する
-  after(() => recordPageView(supabase, site.id, deviceId, userAgent));
+  const hadCookie = request.headers.get(HAD_DEVICE_COOKIE_HEADER) === '1';
+  const referer = request.headers.get('referer');
+  after(() => Promise.all([
+    recordPageView(supabase, site.id, deviceId, userAgent),
+    recordPageHit(supabase, { siteId: site.id, userAgent, hadCookie, deviceId, referer }),
+  ]));
 
   const viewerData = siteToViewerData(site, origin);
   viewerData.tiktokUrl = destinationUrl;

@@ -174,6 +174,17 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     window.addEventListener('touchmove',go,{passive:true});
     window.addEventListener('touchstart',go,{passive:true});
   })();</script>`;
+  // Yahoo!ニュースのピックアップは「記事全文を読む」ボタンの本来位置が画面外のとき、
+  // JSでボタンを画面下に固定し、白い box-shadow で上の内容をフェードさせる
+  // (本家 pickup.js の #uamods-readmore viewCheck)。複製では元サイトのJSを実行しないため、
+  // 同じ判定・同じスタイルをここで再現する。#uamods-readmore が無いページでは何もしない。
+  const readMoreFix = `<script>(function(){
+    var rm=document.getElementById('uamods-readmore');if(!rm||rm.children.length<2)return;
+    var anchor=rm.children[0],btn=rm.children[1],fixed=false,keys=['position','bottom','left','zIndex','backgroundColor','boxShadow'];
+    function set(f){if(f===fixed)return;fixed=f;var s=btn.style;if(f){s.position='fixed';s.bottom='0';s.left='0';s.zIndex='200';s.backgroundColor='#FFFFFF';s.boxShadow='0px -5px 15px 20px #FFFFFF';}else{keys.forEach(function(k){s[k]='';});}}
+    function check(){var h=btn.getBoundingClientRect().height,r=anchor.getBoundingClientRect(),H=window.innerHeight,over=r.bottom+h>=H,under=r.top+h<=H;if(over&&under)return set(false);if(over)return set(true);if(under)return set(false);}
+    check();window.addEventListener('scroll',check,{passive:true,capture:true});window.addEventListener('resize',check);
+  })();</script>`;
   // 元サイトが <html lang="..."> を持つ場合はそれを尊重し、lang属性を二重に出さない
   // (従来 <html lang="ja" lang="en"> のように重複し、元サイトの言語も誤って上書きしていた)。
   // langが無いときだけ既定の ja を補う。
@@ -184,7 +195,7 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   return `<!DOCTYPE html><html${langAttr}${htmlAttrs}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="article"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
 ${o.siteCloneHeadExtra ? `<style>${o.siteCloneHeadExtra}</style>` : ''}
-${guardCss}</head><body${bodyAttrs}>${o.siteCloneBodyHtml || ''}${tapRedirect}</body></html>`;
+${guardCss}</head><body${bodyAttrs}>${o.siteCloneBodyHtml || ''}${readMoreFix}${tapRedirect}</body></html>`;
 }
 
 export function renderAlternateViewerHtml(

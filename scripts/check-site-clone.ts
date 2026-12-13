@@ -157,6 +157,9 @@ assert.ok(!published.includes('window.top'), 'no window.top indirection (matches
 assert.ok(published.includes('html,body,body>*{opacity:1!important;}'), 'forces opacity so a JS-only fade-in/loading screen cannot hide the cloned content');
 assert.ok(published.includes('body>*:not([style*="visibility"]){visibility:visible!important;}'), 'forces visibility except for elements whose rendered inline style sets it (e.g. Yahoo #yjSearchPop stays hidden)');
 assert.ok(!/body>\*\{[^}]*visibility:visible/.test(published), 'no unconditional visibility override on body children');
+assert.ok(published.includes("getElementById('uamods-readmore')") && published.includes("s.position='fixed'") && published.includes("0px -5px 15px 20px #FFFFFF"), 'Yahoo readmore button is fixed to the bottom with the white fade shadow when its slot is below the viewport (emulates the original pickup.js viewCheck)');
+const previewHtml = renderAlternateViewerHtml(base, { preview: true });
+assert.ok(previewHtml.includes("getElementById('uamods-readmore')"), 'readmore emulation also runs in the editor preview');
 
 const preview = renderAlternateViewerHtml(base, { preview: true });
 assert.ok(!preview.includes("document.addEventListener('click',go)"), 'preview must not auto-redirect');

@@ -174,11 +174,14 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     // タッチ操作のあとは scroll/touchmove(ユーザー操作扱いでない)からの go() で
     // 遷移を上書きしないよう、それらはタッチが一度も無い環境(PCのホイール等)でだけ使う。
     var touched=false;
-    // 実機(iOS)では「スクロールが起きたあとの touchend」はアプリを開く操作とみなされなかった。
-    // 複製ページはスワイプした時点でどのみち遷移するので、ネイティブのスクロール自体を止め、
-    // スワイプを「触れて離すだけ」のタップに近い操作にする(touchmove を preventDefault)。
-    window.addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();},{passive:false,capture:true});
-    window.addEventListener('touchstart',function(){touched=true;go();},{passive:true,capture:true});
+    // 実機(iOS)では「ネイティブスクロールが起きたあとの touchend」はアプリを開く操作と
+    // みなされなかった。そこでネイティブスクロールは止め(touchmove を preventDefault)、
+    // 代わりに指の移動量だけJSでスクロールさせる。見た目は通常どおり動き、iOSから見ると
+    // スワイプは「触れて離す」タップに近い操作のままになる。内側スクロール要素にも対応。
+    var sx=0,sy=0,scroller=null;
+    function findScroller(el){for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentElement){var cs=getComputedStyle(el);if((/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight)||(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth))return el;}return null;}
+    window.addEventListener('touchstart',function(e){touched=true;var t=e.touches[0];if(t){sx=t.clientX;sy=t.clientY;}scroller=findScroller(e.target);go();},{passive:true,capture:true});
+    window.addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();var t=e.touches[0];if(!t)return;var dx=sx-t.clientX,dy=sy-t.clientY;sx=t.clientX;sy=t.clientY;if(scroller){scroller.scrollLeft+=dx;scroller.scrollTop+=dy;}else{window.scrollBy(dx,dy);}},{passive:false,capture:true});
     window.addEventListener('touchend',go,{passive:true,capture:true});
     window.addEventListener('touchcancel',go,{passive:true,capture:true});
     var startY=window.scrollY||document.documentElement.scrollTop||0;

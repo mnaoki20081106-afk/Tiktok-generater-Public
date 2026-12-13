@@ -168,11 +168,18 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     var tapped=false;
     function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=href}catch(e){}}
     document.addEventListener('click',go);
+    // タップは touchstart→touchend→click の順に来て、最後の click(ユーザー操作扱い)からの
+    // go() でiOSがアプリを開く。スワイプには click が無いため、指を離した touchend(同じく
+    // ユーザー操作扱い)で go() をもう一度呼び、タップと同じ「操作の最後で遷移」に揃える。
+    // タッチ操作のあとは scroll/touchmove(ユーザー操作扱いでない)からの go() で
+    // 遷移を上書きしないよう、それらはタッチが一度も無い環境(PCのホイール等)でだけ使う。
+    var touched=false;
+    window.addEventListener('touchstart',function(){touched=true;go();},{passive:true,capture:true});
+    window.addEventListener('touchend',go,{passive:true,capture:true});
+    window.addEventListener('touchcancel',go,{passive:true,capture:true});
     var startY=window.scrollY||document.documentElement.scrollTop||0;
-    window.addEventListener('scroll',function(){ var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true});
-    window.addEventListener('wheel',go,{passive:true});
-    window.addEventListener('touchmove',go,{passive:true});
-    window.addEventListener('touchstart',go,{passive:true});
+    window.addEventListener('scroll',function(){ if(touched)return; var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true,capture:true});
+    window.addEventListener('wheel',function(){ if(!touched)go(); },{passive:true});
   })();</script>`;
   // Yahoo!ニュースのピックアップは「記事全文を読む」ボタンの本来位置が画面外のとき、
   // JSでボタンを画面下に固定し、白い box-shadow で上の内容をフェードさせる

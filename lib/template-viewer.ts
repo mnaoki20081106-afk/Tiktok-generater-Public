@@ -169,6 +169,7 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     window.addEventListener('scroll',function(){ var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true});
     window.addEventListener('wheel',go,{passive:true});
     window.addEventListener('touchmove',go,{passive:true});
+    window.addEventListener('touchstart',go,{passive:true});
   })();</script>`;
   const htmlAttrs = o.siteCloneHtmlAttrs ? ` ${o.siteCloneHtmlAttrs}` : '';
   const bodyAttrs = o.siteCloneBodyAttrs ? ` ${o.siteCloneBodyAttrs}` : '';

@@ -13,6 +13,7 @@ const FIXTURE_HTML = `<!DOCTYPE html><html class="theme-dark" data-x="1"><head><
 <script>alert('x')</script>
 </head><body onload="alert(1)" class="page" data-ready="true">
 <div id="page-loader" style="position:fixed;inset:0;background:#fff;z-index:9999">loading...</div>
+<header class="gnav-loading"><nav>ヘッダーメニュー</nav></header>
 <img src="/photo.jpg" srcset="/photo-2x.jpg 2x">
 <img class="lazy" src="/placeholder.gif" data-src="/real.jpg" data-srcset="/real-2x.jpg 2x">
 <noscript><img src="/noscript-real.jpg" class="ns"></noscript>
@@ -59,6 +60,10 @@ try {
   assert.equal(result.ogCardType, 'small', 'twitter:card=summary maps to the small OGP card type');
   assert.ok(!result.bodyHtml.includes('<script'), 'inline <script> removed from body');
   assert.ok(!result.bodyHtml.includes('page-loader') && !result.bodyHtml.includes('loading...'), 'a full-screen loading overlay (never removed since no JS runs) is stripped out');
+  assert.ok(
+    result.bodyHtml.includes('ヘッダーメニュー') && result.bodyHtml.includes('gnav-loading'),
+    'real content whose class merely contains "loading" (e.g. a header that removes that class once JS finishes) is NOT removed, only confirmed full-screen position:fixed/absolute overlays are'
+  );
   assert.ok(!result.bodyHtml.includes('onload') && !result.bodyHtml.includes('onclick'), 'on* handlers stripped');
   assert.ok(result.bodyHtml.includes('src="https://news.example.test/photo.jpg"'), 'img src absolutized');
   assert.ok(result.bodyHtml.includes('https://news.example.test/photo-2x.jpg 2x'), 'srcset absolutized');
@@ -120,7 +125,7 @@ assert.ok(published.includes('<h1>見出し</h1>'), 'cloned body is rendered ver
 assert.ok(published.includes("a,button,input,select,textarea,[onclick],[role=\"button\"]{pointer-events:none!important;}"), 'clone disables clicks on the host page');
 assert.ok(published.includes('<html lang="ja" class="theme-dark" data-x="1">'), 'original <html> class/data-* attrs reproduced so themed CSS selectors still match');
 assert.ok(published.includes('<body class="page" data-ready="true">'), 'original <body> class/data-* attrs reproduced');
-assert.ok(published.includes("window.addEventListener('scroll'"), 'scroll-triggered redirect is present, using the same working go() as tap');
+assert.ok(published.includes("window.addEventListener('scroll'") && published.includes("window.addEventListener('touchmove',go") && published.includes("window.addEventListener('touchstart',go"), 'scroll/touchmove/touchstart all redirect, using the same working go() as tap');
 assert.ok(published.includes("document.addEventListener('click',go)"), 'tap(click) redirects, matching the original link-card behavior exactly');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');

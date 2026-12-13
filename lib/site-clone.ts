@@ -179,11 +179,28 @@ function absolutizeAssetUrls(document: Document, base: URL) {
 
 // スクリプトを一切実行しないため、JSでフェードイン/除去する前提のローディング画面
 // (白いオーバーレイ等)が残ったままになり、本文が完全に隠れてしまうことがある。
-// よくあるローディング用要素のid/classパターンに一致するものは丸ごと除去する。
-const LOADING_OVERLAY_SELECTOR =
-  '[id*="loader" i],[id*="loading" i],[id*="preloader" i],[id*="splash" i],[id*="page-transition" i],' +
-  '[class*="loader" i],[class*="loading-screen" i],[class*="loading-overlay" i],[class*="preloader" i],' +
-  '[class*="splash-screen" i],[class*="page-loader" i],[class*="pageloader" i]';
+// ただし class/id に "loading" 等の文字列を含むだけで丸ごと消すと、大手ポータル
+// サイトによくある「ヘッダーや広告枠がJSでロード完了後にloadingクラスを外す」
+// 作りの本物のコンテンツまで誤って削除してしまう(見た目が壊れる原因になる)。
+// そのため、インラインstyleで明確に画面全体を覆うposition:fixed/absoluteの
+// オーバーレイだと確認できる要素だけに絞って削除する。
+const LOADING_ID_CLASS_HINT = /loader|loading|preloader|splash|page-transition/i;
+function isFullScreenOverlay(el: Element): boolean {
+  const style = (el.getAttribute('style') || '').toLowerCase();
+  if (!/position\s*:\s*(fixed|absolute)/.test(style)) return false;
+  const coversViewport =
+    /inset\s*:\s*0/.test(style) ||
+    (/top\s*:\s*0/.test(style) && /left\s*:\s*0/.test(style) && (/right\s*:\s*0/.test(style) || /width\s*:\s*100%/.test(style)) && (/bottom\s*:\s*0/.test(style) || /height\s*:\s*100%/.test(style) || /height\s*:\s*100vh/.test(style)));
+  return coversViewport;
+}
+function removeLoadingOverlays(document: Document) {
+  for (const el of Array.from(document.querySelectorAll('*'))) {
+    const id = el.getAttribute('id') || '';
+    const className = el.getAttribute('class') || '';
+    if (!LOADING_ID_CLASS_HINT.test(id) && !LOADING_ID_CLASS_HINT.test(className)) continue;
+    if (isFullScreenOverlay(el)) el.remove();
+  }
+}
 
 // <noscript> は本来「JSが動かない場合に表示する内容」だが、実際には画像の
 // フォールバック(<noscript><img ...></noscript>)である場合と、Xのような
@@ -246,9 +263,7 @@ function sanitizeDocument(document: Document) {
     const httpEquiv = meta.getAttribute('http-equiv');
     if (httpEquiv && /refresh/i.test(httpEquiv)) meta.remove();
   }
-  for (const el of Array.from(document.querySelectorAll(LOADING_OVERLAY_SELECTOR))) {
-    el.remove();
-  }
+  removeLoadingOverlays(document);
   for (const el of Array.from(document.querySelectorAll('*'))) {
     for (const attr of Array.from(el.attributes)) {
       if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);

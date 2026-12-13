@@ -94,6 +94,7 @@ export function DashboardForm({
     const modeFields = $<HTMLFieldSetElement>('modeFields');
     let templateSettings: TemplateSettings = {};
     let youtubeAutoNotice: { text: string; type: 'loading' | 'ok' | 'err' } | null = null;
+    let newsCloneNotice: { text: string; type: 'loading' | 'ok' | 'err' } | null = null;
     let focusYouTubeRowsOnNextPreview = false;
     const bgImg = $<HTMLImageElement>('bgImg');
     const bgInput = $<HTMLInputElement>('bgInput');
@@ -933,6 +934,92 @@ export function DashboardForm({
           const autoHint = document.createElement('p'); autoHint.className = styles.hint;
           autoHint.textContent = 'メイン動画の文字や画像はプレビューを直接タップして編集できます。関連動画を個別修正する場合は「詳細入力」へ切り替えてください。';
           modeFields.append(autoHint);
+          return;
+        }
+      }
+      if (mode === 'news') {
+        const clonePanel = document.createElement('div'); clonePanel.className = styles.youtubeAutoPanel;
+        const cloneTitle = document.createElement('strong'); cloneTitle.textContent = '参考サイトから見た目を複製';
+        const cloneText = document.createElement('p');
+        cloneText.textContent = 'URLを入力して取得すると、そのサイトとほぼ同じ見た目のページを作成します。公開ページはリンクやボタンを無効化し、スクロール（またはホイール/タッチ操作）を検知した時点でリダイレクト先へ移動します。';
+        const urlWrap = document.createElement('label'); urlWrap.className = styles.field;
+        const urlCaption = document.createElement('span'); urlCaption.className = styles.fl; urlCaption.textContent = '参考サイトURL';
+        const urlInput = document.createElement('input'); urlInput.type = 'text';
+        urlInput.placeholder = 'https://example.com/article/123';
+        urlInput.value = options.newsReferenceUrl || '';
+        urlInput.addEventListener('input', () => { options.newsReferenceUrl = urlInput.value; saveState(); });
+        urlWrap.append(urlCaption, urlInput);
+        const cloneStatus = document.createElement('p'); cloneStatus.className = styles.youtubeAutoStatus;
+        const showCloneNotice = (notice: typeof newsCloneNotice) => {
+          newsCloneNotice = notice;
+          cloneStatus.hidden = !notice;
+          cloneStatus.textContent = notice?.text || '';
+          cloneStatus.dataset.type = notice?.type || '';
+        };
+        showCloneNotice(newsCloneNotice);
+        const actions = document.createElement('div'); actions.className = styles.youtubeAutoActions;
+        const hasClone = Boolean(options.newsCloneBodyHtml);
+        const fetchBtn = document.createElement('button'); fetchBtn.type = 'button'; fetchBtn.className = styles.fileBtn;
+        fetchBtn.textContent = hasClone ? '再取得して上書きする' : '取得する';
+        fetchBtn.addEventListener('click', async () => {
+          const target = urlInput.value.trim();
+          if (!target) { showCloneNotice({ text: 'URLを入力してください。', type: 'err' }); return; }
+          fetchBtn.disabled = true; fetchBtn.textContent = '取得中...';
+          showCloneNotice({ text: 'サイトを取得しています…', type: 'loading' });
+          setStatusMsg({ text: '参考サイトを取得中...' });
+          try {
+            const response = await fetch('/api/news-clone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: target }) });
+            const data = await response.json().catch(() => null) as {
+              headExtra?: string; bodyHtml?: string; title?: string; error?: string;
+              ogTitle?: string; ogDescription?: string; ogImageDataUrl?: string;
+            } | null;
+            if (!response.ok || !data?.bodyHtml) throw new Error(data?.error || 'サイトを取得できませんでした。');
+            options.newsReferenceUrl = target;
+            options.newsCloneHeadExtra = data.headExtra || '';
+            options.newsCloneBodyHtml = data.bodyHtml;
+            options.newsCloneTitle = data.title || '';
+            // OGP(タイトル・説明・画像)も参考サイトの内容で上書きする。保存後は通常の
+            // OGPタイトル/説明/画像欄として普通に編集できるので、ユーザーが好きに上書き可能。
+            if (data.ogTitle) ogpTitleInput.value = data.ogTitle;
+            if (data.ogDescription) { descText = data.ogDescription; renderDesc(); }
+            if (data.ogImageDataUrl) {
+              try {
+                const ogBlob = await (await fetch(data.ogImageDataUrl)).blob();
+                state.ogp = { kind: 'new', blob: ogBlob };
+                await putDraftImage(scopeKey, 'ogp', ogBlob);
+                const span = ogpLabel.querySelector('span');
+                if (span) span.textContent = '参考サイトの画像';
+                ogpLabel.classList.add(styles.selected);
+                await runOgpCheck();
+              } catch { /* OGP画像の取り込みに失敗しても本文の複製は成功として扱う */ }
+            }
+            showCloneNotice(null);
+            saveState(); renderModeFields(); syncAlternatePreview(); check();
+            setStatusMsg({ text: '参考サイトの見た目とOGP(タイトル/説明/画像)を取り込みました', type: 'ok' });
+          } catch (error) {
+            fetchBtn.disabled = false; fetchBtn.textContent = hasClone ? '再取得して上書きする' : '取得する';
+            const message = error instanceof Error ? error.message : 'サイトを取得できませんでした。';
+            showCloneNotice({ text: `取得できませんでした: ${message}`, type: 'err' });
+            setStatusMsg({ text: `エラー: ${message}`, type: 'err' });
+          }
+        });
+        actions.append(fetchBtn);
+        if (hasClone) {
+          const clearBtn = document.createElement('button'); clearBtn.type = 'button'; clearBtn.className = styles.fileBtn;
+          clearBtn.textContent = '複製を削除して通常のテンプレートに戻す';
+          clearBtn.addEventListener('click', () => {
+            delete options.newsCloneHeadExtra; delete options.newsCloneBodyHtml; delete options.newsCloneTitle;
+            saveState(); renderModeFields(); syncAlternatePreview();
+          });
+          actions.append(clearBtn);
+        }
+        clonePanel.append(cloneTitle, cloneText, urlWrap, actions, cloneStatus);
+        modeFields.append(clonePanel);
+        if (hasClone) {
+          const okHint = document.createElement('p'); okHint.className = styles.hint;
+          okHint.textContent = `取り込み済み: ${options.newsCloneTitle || options.newsReferenceUrl}`;
+          modeFields.append(okHint);
+          appendTemplateImagePickers();
           return;
         }
       }

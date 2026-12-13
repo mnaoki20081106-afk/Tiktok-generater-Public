@@ -1,0 +1,275 @@
+import { parseHTML } from 'linkedom';
+
+/**
+ * 「ニュース」モードの参考サイト複製機能。指定URLのHTML/CSSを取得し、
+ * スクリプトを除去した上で見た目だけを再現する静的な断片(head用CSS + body)を返す。
+ * 出力はそのまま lib/template-viewer.ts の renderNewsCloneViewerHtml に渡され、
+ * エスケープせず直接HTMLとして埋め込まれるため、この時点で確実に無害化しておくこと
+ * (script/noscript/base削除、on*属性削除、javascript:リンク除去)。
+ */
+
+const FETCH_TIMEOUT_MS = 10_000;
+const MAX_HTML_BYTES = 3 * 1024 * 1024;
+const MAX_CSS_BYTES_EACH = 1 * 1024 * 1024;
+const MAX_CSS_BYTES_TOTAL = 3 * 1024 * 1024;
+const MAX_STYLESHEETS = 24;
+const MAX_OG_IMAGE_BYTES = 8 * 1024 * 1024;
+
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+
+export class NewsCloneError extends Error {}
+
+function assertPublicHttpUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new NewsCloneError('URLの形式が正しくありません。');
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    throw new NewsCloneError('http または https のURLを指定してください。');
+  }
+  const host = url.hostname.toLowerCase();
+  const isPrivate =
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+  if (isPrivate) throw new NewsCloneError('このURLは取得できません。');
+  return url;
+}
+
+async function fetchWithCap(url: string, accept: string, maxBytes: number): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: { 'User-Agent': UA, Accept: accept },
+    });
+  } catch {
+    throw new NewsCloneError('サイトに接続できませんでした。');
+  }
+  if (!res.ok) throw new NewsCloneError(`取得に失敗しました(HTTP ${res.status})。`);
+  const reader = res.body?.getReader();
+  if (!reader) return await res.text();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new NewsCloneError('ページが大きすぎます。');
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf-8');
+}
+
+/** OGP画像をダウンロードし、data URLとして返す。失敗・上限超過時はnull(複製全体は失敗させない)。 */
+async function fetchOgImageDataUrl(url: string, maxBytes: number): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: { 'User-Agent': UA, Accept: 'image/*' },
+    });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const mime = (res.headers.get('content-type') || '').split(';')[0].trim();
+  if (!/^image\//i.test(mime)) return null;
+  const reader = res.body?.getReader();
+  if (!reader) {
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > maxBytes) return null;
+    return `data:${mime};base64,${buf.toString('base64')}`;
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const buf = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+  return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+function rewriteCssUrls(css: string, base: URL): string {
+  return css
+    .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (match, quote: string, raw: string) => {
+      const trimmed = raw.trim();
+      if (!trimmed || /^data:/i.test(trimmed)) return match;
+      try {
+        return `url(${quote || '"'}${new URL(trimmed, base).href}${quote || '"'})`;
+      } catch {
+        return match;
+      }
+    })
+    .replace(/@import\s+(['"])([^'"]+)\1/gi, (match, quote: string, raw: string) => {
+      try {
+        return `@import ${quote}${new URL(raw, base).href}${quote}`;
+      } catch {
+        return match;
+      }
+    });
+}
+
+const URL_ATTRS: Array<[string, string]> = [
+  ['img[src]', 'src'],
+  ['img[srcset]', 'srcset'],
+  ['source[src]', 'src'],
+  ['source[srcset]', 'srcset'],
+  ['video[poster]', 'poster'],
+  ['video[src]', 'src'],
+  ['audio[src]', 'src'],
+  ['a[href]', 'href'],
+];
+
+function absolutizeAssetUrls(document: Document, base: URL) {
+  for (const [selector, attr] of URL_ATTRS) {
+    for (const el of Array.from(document.querySelectorAll(selector))) {
+      const value = el.getAttribute(attr);
+      if (!value) continue;
+      if (attr === 'srcset') {
+        const rewritten = value
+          .split(',')
+          .map((part) => {
+            const [u, size] = part.trim().split(/\s+/, 2);
+            try {
+              return [new URL(u, base).href, size].filter(Boolean).join(' ');
+            } catch {
+              return part.trim();
+            }
+          })
+          .join(', ');
+        el.setAttribute(attr, rewritten);
+      } else if (attr === 'href' && /^javascript:/i.test(value.trim())) {
+        el.setAttribute(attr, '#');
+      } else {
+        try {
+          el.setAttribute(attr, new URL(value, base).href);
+        } catch {
+          /* leave as-is */
+        }
+      }
+    }
+  }
+  for (const el of Array.from(document.querySelectorAll('[style]'))) {
+    const style = el.getAttribute('style');
+    if (style && style.includes('url(')) el.setAttribute('style', rewriteCssUrls(style, base));
+  }
+}
+
+function sanitizeDocument(document: Document) {
+  for (const el of Array.from(
+    document.querySelectorAll('script, noscript, base, template, iframe, object, embed, link[rel="manifest"], link[rel~="preload"], link[rel~="modulepreload"]')
+  )) {
+    el.remove();
+  }
+  for (const meta of Array.from(document.querySelectorAll('meta'))) {
+    const httpEquiv = meta.getAttribute('http-equiv');
+    if (httpEquiv && /refresh/i.test(httpEquiv)) meta.remove();
+  }
+  for (const el of Array.from(document.querySelectorAll('*'))) {
+    for (const attr of Array.from(el.attributes)) {
+      if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
+    }
+  }
+}
+
+export interface NewsCloneResult {
+  headExtra: string;
+  bodyHtml: string;
+  title: string;
+  image: string;
+  sourceUrl: string;
+  /** OGPカード用。参考サイトのog:title/og:description/og:image(本文の見た目複製とは別に、
+   *  X等でのリンクカード表示にも使う)。エディター側で取得後に自由に上書きできる。 */
+  ogTitle: string;
+  ogDescription: string;
+  /** og:imageをダウンロードしてdata URL化したもの。取得失敗時は空文字。 */
+  ogImageDataUrl: string;
+}
+
+export async function fetchNewsClone(rawUrl: string): Promise<NewsCloneResult> {
+  const pageUrl = assertPublicHttpUrl(rawUrl.trim());
+  const html = await fetchWithCap(pageUrl.href, 'text/html,application/xhtml+xml,*/*;q=0.8', MAX_HTML_BYTES);
+  const { document } = parseHTML(html);
+
+  const styleParts: string[] = [];
+  let cssBudget = MAX_CSS_BYTES_TOTAL;
+  const linkEls = Array.from(document.querySelectorAll('link[rel~="stylesheet"]')).slice(0, MAX_STYLESHEETS);
+  for (const link of linkEls) {
+    if (cssBudget <= 0) break;
+    const href = link.getAttribute('href');
+    if (!href) continue;
+    let cssUrl: URL;
+    try {
+      cssUrl = new URL(href, pageUrl);
+    } catch {
+      continue;
+    }
+    if (!['http:', 'https:'].includes(cssUrl.protocol)) continue;
+    try {
+      const css = await fetchWithCap(cssUrl.href, 'text/css,*/*;q=0.5', Math.min(MAX_CSS_BYTES_EACH, cssBudget));
+      cssBudget -= css.length;
+      styleParts.push(rewriteCssUrls(css, cssUrl));
+    } catch {
+      // 1枚のCSS取得に失敗しても複製全体は続行する(見た目の再現はベストエフォート)
+    }
+  }
+  for (const styleEl of Array.from(document.querySelectorAll('style'))) {
+    styleParts.push(rewriteCssUrls(styleEl.textContent || '', pageUrl));
+  }
+
+  sanitizeDocument(document);
+  absolutizeAssetUrls(document, pageUrl);
+
+  const ogTitleMeta = document.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim() || '';
+  const title = document.querySelector('title')?.textContent?.trim() || ogTitleMeta || pageUrl.hostname;
+  const ogDescription =
+    document.querySelector('meta[property="og:description"]')?.getAttribute('content')?.trim() ||
+    document.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() ||
+    '';
+  const rawImage = document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+  let image = '';
+  if (rawImage) {
+    try {
+      image = new URL(rawImage, pageUrl).href;
+    } catch {
+      image = '';
+    }
+  }
+  const ogImageDataUrl = image ? (await fetchOgImageDataUrl(image, MAX_OG_IMAGE_BYTES)) || '' : '';
+
+  const bodyHtml = document.body ? document.body.innerHTML : '';
+  if (!bodyHtml.trim()) throw new NewsCloneError('ページの本文を取得できませんでした。');
+
+  return {
+    headExtra: styleParts.join('\n'),
+    bodyHtml,
+    title,
+    image,
+    sourceUrl: pageUrl.href,
+    ogTitle: ogTitleMeta || title,
+    ogDescription,
+    ogImageDataUrl,
+  };
+}

@@ -380,7 +380,9 @@ async function renderWithBrowser(pageUrl: URL): Promise<string> {
   let browser: MinimalBrowser;
   try {
     browser = await launchBrowser();
-  } catch {
+  } catch (e) {
+    // 黙ってフォールバックすると原因が追えないため、Vercelのログに残す。
+    console.error('[site-clone] browser launch failed; falling back to static fetch:', e);
     throw new SiteCloneError('ページの描画エンジンを起動できませんでした。');
   }
   try {

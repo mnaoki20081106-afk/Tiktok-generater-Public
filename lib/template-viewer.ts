@@ -180,7 +180,10 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     // スワイプは「触れて離す」タップに近い操作のままになる。内側スクロール要素にも対応。
     var sx=0,sy=0,scroller=null;
     function findScroller(el){for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentElement){var cs=getComputedStyle(el);if((/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight)||(/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth))return el;}return null;}
-    window.addEventListener('touchstart',function(e){touched=true;var t=e.touches[0];if(t){sx=t.clientX;sy=t.clientY;}scroller=findScroller(e.target);go();},{passive:true,capture:true});
+    // touchstart では遷移しない。ここで go() すると(ユーザー操作扱いでないため)Webページへの
+    // 遷移が先に始まり、長いスワイプの途中で完了して touchend の go()(アプリを開ける)まで
+    // 届かなくなる(実機で確認)。遷移は touchend / click でだけ行う。
+    window.addEventListener('touchstart',function(e){touched=true;var t=e.touches[0];if(t){sx=t.clientX;sy=t.clientY;}scroller=findScroller(e.target);},{passive:true,capture:true});
     window.addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();var t=e.touches[0];if(!t)return;var dx=sx-t.clientX,dy=sy-t.clientY;sx=t.clientX;sy=t.clientY;if(scroller){scroller.scrollLeft+=dx;scroller.scrollTop+=dy;}else{window.scrollBy(dx,dy);}},{passive:false,capture:true});
     window.addEventListener('touchend',go,{passive:true,capture:true});
     window.addEventListener('touchcancel',go,{passive:true,capture:true});

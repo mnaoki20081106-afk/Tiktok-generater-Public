@@ -148,7 +148,9 @@ const withLang = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-
 assert.ok(withLang.includes('<html lang="en" class="twimg-homepage">'), 'cloned <html lang> is kept as-is, no duplicate lang attribute');
 assert.ok(!/<html lang="ja" lang=/.test(withLang), 'no doubled lang attribute when the source already declares one');
 assert.ok(published.includes('<body class="page" data-ready="true">'), 'original <body> class/data-* attrs reproduced');
-assert.ok(published.includes("window.addEventListener('scroll'") && /addEventListener\('touchstart',function\(e\)\{touched=true;[^}]*\}[^}]*go\(\);\}/.test(published), 'scroll/touchstart redirect, using the same working go() as tap');
+assert.ok(published.includes("window.addEventListener('scroll'") && published.includes("document.addEventListener('click',go)"), 'tap (click) and desktop scroll redirect via the same go()');
+const touchstartHandler = published.match(/addEventListener\('touchstart',function\(e\)\{[\s\S]*?\},\{passive/)?.[0] ?? '';
+assert.ok(touchstartHandler.includes('touched=true') && !touchstartHandler.includes('go()'), 'touchstart never navigates: a long swipe must not finish a non-activation web navigation before the app-opening touchend go()');
 assert.ok(published.includes("window.addEventListener('touchend',go,{passive:true,capture:true})"), 'a swipe re-runs go() on touchend (a user-activation event, like the click at the end of a tap) so iOS can open the app');
 assert.ok(published.includes("if(touched)return;") && !published.includes("addEventListener('touchmove',go"), 'after a touch, non-activation scroll/touchmove calls do not override the touchend navigation');
 assert.ok(published.includes("addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();") && published.includes('html,body{touch-action:none;}'), 'native scrolling is replaced so a swipe stays a touch-and-release like a tap (iOS did not treat post-native-scroll touchend as an app-opening gesture)');

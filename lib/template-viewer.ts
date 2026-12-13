@@ -171,9 +171,14 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     window.addEventListener('touchmove',go,{passive:true});
     window.addEventListener('touchstart',go,{passive:true});
   })();</script>`;
-  const htmlAttrs = o.siteCloneHtmlAttrs ? ` ${o.siteCloneHtmlAttrs}` : '';
+  // 元サイトが <html lang="..."> を持つ場合はそれを尊重し、lang属性を二重に出さない
+  // (従来 <html lang="ja" lang="en"> のように重複し、元サイトの言語も誤って上書きしていた)。
+  // langが無いときだけ既定の ja を補う。
+  const rootAttrs = o.siteCloneHtmlAttrs || '';
+  const langAttr = /(^|\s)lang\s*=/.test(rootAttrs) ? '' : ' lang="ja"';
+  const htmlAttrs = rootAttrs ? ` ${rootAttrs}` : '';
   const bodyAttrs = o.siteCloneBodyAttrs ? ` ${o.siteCloneBodyAttrs}` : '';
-  return `<!DOCTYPE html><html lang="ja"${htmlAttrs}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
+  return `<!DOCTYPE html><html${langAttr}${htmlAttrs}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="article"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
 ${o.siteCloneHeadExtra ? `<style>${o.siteCloneHeadExtra}</style>` : ''}
 ${guardCss}</head><body${bodyAttrs}>${o.siteCloneBodyHtml || ''}${tapRedirect}</body></html>`;

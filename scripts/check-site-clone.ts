@@ -124,6 +124,10 @@ assert.ok(published.includes('<style>.hero{color:red}</style>'), 'extracted CSS 
 assert.ok(published.includes('<h1>見出し</h1>'), 'cloned body is rendered verbatim');
 assert.ok(published.includes("a,button,input,select,textarea,[onclick],[role=\"button\"]{pointer-events:none!important;}"), 'clone disables clicks on the host page');
 assert.ok(published.includes('<html lang="ja" class="theme-dark" data-x="1">'), 'original <html> class/data-* attrs reproduced so themed CSS selectors still match');
+// 元サイトが lang を持つ場合、lang を二重に出さず元の言語を尊重する(従来 <html lang="ja" lang="en"> になっていた)
+const withLang = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-card': { ...base.templateSettings!['link-card'], siteCloneHtmlAttrs: 'lang="en" class="twimg-homepage"' } } });
+assert.ok(withLang.includes('<html lang="en" class="twimg-homepage">'), 'cloned <html lang> is kept as-is, no duplicate lang attribute');
+assert.ok(!/<html lang="ja" lang=/.test(withLang), 'no doubled lang attribute when the source already declares one');
 assert.ok(published.includes('<body class="page" data-ready="true">'), 'original <body> class/data-* attrs reproduced');
 assert.ok(published.includes("window.addEventListener('scroll'") && published.includes("window.addEventListener('touchmove',go") && published.includes("window.addEventListener('touchstart',go"), 'scroll/touchmove/touchstart all redirect, using the same working go() as tap');
 assert.ok(published.includes("document.addEventListener('click',go)"), 'tap(click) redirects, matching the original link-card behavior exactly');

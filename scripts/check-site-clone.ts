@@ -151,6 +151,8 @@ assert.ok(published.includes('<body class="page" data-ready="true">'), 'original
 assert.ok(published.includes("window.addEventListener('scroll'") && published.includes("window.addEventListener('touchstart',function(){touched=true;go();}"), 'scroll/touchstart redirect, using the same working go() as tap');
 assert.ok(published.includes("window.addEventListener('touchend',go,{passive:true,capture:true})"), 'a swipe re-runs go() on touchend (a user-activation event, like the click at the end of a tap) so iOS can open the app');
 assert.ok(published.includes("if(touched)return;") && !published.includes("addEventListener('touchmove',go"), 'after a touch, non-activation scroll/touchmove calls do not override the touchend navigation');
+assert.ok(published.includes("addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();},{passive:false,capture:true})") && published.includes('html,body{touch-action:none;}'), 'native scrolling is blocked so a swipe is a plain touch-and-release like a tap (iOS did not treat post-scroll touchend as an app-opening gesture)');
+assert.ok(!renderAlternateViewerHtml(base, { preview: true }).includes('touch-action:none'), 'editor preview stays scrollable');
 assert.ok(published.includes("document.addEventListener('click',go)"), 'tap(click) redirects, matching the original link-card behavior exactly');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');

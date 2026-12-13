@@ -155,7 +155,7 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   // サイトだと白い画面のまま覆われて見えなくなる。安全網として opacity/visibility を
   // 強制し、よくあるローディング用オーバーレイの要素もあらかじめ除去している
   // (lib/site-clone.ts の unwrapNoscript/resolveLazyImages)。
-  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}html,body,body>*{opacity:1!important;}html,body,body>*:not([style*="visibility"]){visibility:visible!important;}</style>`;
+  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}${preview ? '' : 'html,body{touch-action:none;}'}html,body,body>*{opacity:1!important;}html,body,body>*:not([style*="visibility"]){visibility:visible!important;}</style>`;
   // ↑ 複製はJS描画後の状態なので、要素自身のインラインstyleで visibility を指定しているものは
   //   本家でもその状態(例: Yahooの選択検索ポップアップ #yjSearchPop は visibility:hidden)。
   //   強制表示するとロゴ上に「Yahoo!検索」の帯が出てしまうため対象外にする。
@@ -174,6 +174,10 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
     // タッチ操作のあとは scroll/touchmove(ユーザー操作扱いでない)からの go() で
     // 遷移を上書きしないよう、それらはタッチが一度も無い環境(PCのホイール等)でだけ使う。
     var touched=false;
+    // 実機(iOS)では「スクロールが起きたあとの touchend」はアプリを開く操作とみなされなかった。
+    // 複製ページはスワイプした時点でどのみち遷移するので、ネイティブのスクロール自体を止め、
+    // スワイプを「触れて離すだけ」のタップに近い操作にする(touchmove を preventDefault)。
+    window.addEventListener('touchmove',function(e){if(e.cancelable)e.preventDefault();},{passive:false,capture:true});
     window.addEventListener('touchstart',function(){touched=true;go();},{passive:true,capture:true});
     window.addEventListener('touchend',go,{passive:true,capture:true});
     window.addEventListener('touchcancel',go,{passive:true,capture:true});

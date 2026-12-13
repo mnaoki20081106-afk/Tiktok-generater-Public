@@ -939,6 +939,67 @@ export function DashboardForm({
         modeFields.append(hint);
         return;
       }
+      if (mode === 'file') {
+        // ===== Gofileを再現 =====
+        const hasGofile = Boolean(options.gofileCode);
+        const gfPanel = document.createElement('div'); gfPanel.className = styles.youtubeAutoPanel;
+        const gfTitle = document.createElement('strong'); gfTitle.textContent = 'Gofileを再現';
+        const gfText = document.createElement('p');
+        gfText.textContent = 'gofile.io の共有URL/コードを入力して取得すると、公開ページでアクセスされるたびに本家と全く同じ見た目でそのフォルダ/ファイルを表示します。ダウンロードボタンなど画面のどこをタップしてもリダイレクト先へ移動します（本物のダウンロードは行いません）。';
+        const gfUrlWrap = document.createElement('label'); gfUrlWrap.className = styles.field;
+        const gfUrlCaption = document.createElement('span'); gfUrlCaption.className = styles.fl; gfUrlCaption.textContent = 'gofile.io のURL / コード';
+        const gfUrlInput = document.createElement('input'); gfUrlInput.type = 'text'; gfUrlInput.placeholder = 'https://gofile.io/d/XXXXXX'; gfUrlInput.value = options.gofileCode ? (options.gofileCode) : '';
+        gfUrlWrap.append(gfUrlCaption, gfUrlInput);
+        const gfActions = document.createElement('div'); gfActions.className = styles.youtubeAutoActions;
+        const gfStatus = document.createElement('p'); gfStatus.className = styles.hint;
+        function showGfNotice(notice: { text: string; type: 'ok' | 'err' | 'loading' } | null) {
+          gfStatus.textContent = notice?.text || '';
+          gfStatus.style.color = notice?.type === 'err' ? '#ff8a8a' : notice?.type === 'ok' ? '#8fe3c0' : '';
+        }
+        const gfFetchBtn = document.createElement('button'); gfFetchBtn.type = 'button'; gfFetchBtn.className = styles.fileBtn;
+        gfFetchBtn.textContent = hasGofile ? '再確認する' : '取得する';
+        gfFetchBtn.addEventListener('click', async () => {
+          const target = gfUrlInput.value.trim();
+          if (!target) { showGfNotice({ text: 'URLまたはコードを入力してください。', type: 'err' }); return; }
+          gfFetchBtn.disabled = true; gfFetchBtn.textContent = '確認中...';
+          showGfNotice({ text: '確認しています…', type: 'loading' });
+          setStatusMsg({ text: 'Gofileの内容を確認中...' });
+          try {
+            const response = await fetch('/api/gofile-fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: target }) });
+            const data = await response.json().catch(() => null) as { code?: string; title?: string; itemCount?: number; error?: string } | null;
+            if (!response.ok || !data?.code) throw new Error(data?.error || '取得できませんでした。');
+            options.gofileCode = data.code;
+            options.gofileTitle = data.title || data.code;
+            options.gofileItemCount = data.itemCount ?? 0;
+            showGfNotice(null);
+            saveState(); renderModeFields(); syncAlternatePreview();
+            setStatusMsg({ text: `Gofileの内容を確認しました(${options.gofileTitle})`, type: 'ok' });
+          } catch (error) {
+            gfFetchBtn.disabled = false; gfFetchBtn.textContent = hasGofile ? '再確認する' : '取得する';
+            const message = error instanceof Error ? error.message : '取得できませんでした。';
+            showGfNotice({ text: `取得できませんでした: ${message}`, type: 'err' });
+            setStatusMsg({ text: `エラー: ${message}`, type: 'err' });
+          }
+        });
+        gfActions.append(gfFetchBtn);
+        if (hasGofile) {
+          const gfClearBtn = document.createElement('button'); gfClearBtn.type = 'button'; gfClearBtn.className = styles.fileBtn;
+          gfClearBtn.textContent = '解除して手動入力に戻す';
+          gfClearBtn.addEventListener('click', () => {
+            delete options.gofileCode; delete options.gofileTitle; delete options.gofileItemCount;
+            saveState(); renderModeFields(); syncAlternatePreview();
+          });
+          gfActions.append(gfClearBtn);
+        }
+        gfPanel.append(gfTitle, gfText, gfUrlWrap, gfActions, gfStatus);
+        modeFields.append(gfPanel);
+        if (hasGofile) {
+          const gfOkHint = document.createElement('p'); gfOkHint.className = styles.hint;
+          gfOkHint.textContent = `設定済み: ${options.gofileTitle || options.gofileCode}${typeof options.gofileItemCount === 'number' ? `(${options.gofileItemCount}件)` : ''}`;
+          modeFields.append(gfOkHint);
+          return;
+        }
+      }
       if (mode === 'youtube') {
         const choice = document.createElement('div'); choice.className = styles.inputModeChoice;
         const choiceTitle = document.createElement('span'); choiceTitle.className = styles.fl; choiceTitle.textContent = '入力方法';

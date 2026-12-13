@@ -8,6 +8,7 @@ import { recordPageHit, recordPageView } from '@/lib/analytics';
 import { DEVICE_COOKIE, HAD_DEVICE_COOKIE_HEADER } from '@/lib/device';
 import { hashClientIp } from '@/lib/request-identity';
 import { resolvePublicSiteOrigin } from '@/lib/site-url';
+import { renderGofileLiveHtml } from '@/lib/gofile/render';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +74,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   const viewerData = siteToViewerData(site, origin);
   viewerData.tiktokUrl = destinationUrl;
+
+  // 「ファイル共有風」モードでgofileのコードが設定されている場合、アクセスのたびに
+  // gofile.ioの実データをライブ取得して本家と同じ見た目で描画する(lib/gofile/render.ts)。
+  const gofileCode = viewerData.templateSettings?.file?.gofileCode;
+  if (viewerData.templateMode === 'file' && gofileCode) {
+    const html = await renderGofileLiveHtml({
+      code: gofileCode,
+      title: viewerData.title,
+      description: viewerData.description,
+      destination: destinationUrl,
+      slug: viewerData.slug,
+      origin,
+      ogpImageUrl: viewerData.ogpImageUrl,
+    });
+    return new Response(html, {
+      headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-cache', 'Vary': 'User-Agent' },
+    });
+  }
+
   const html = renderViewerHtml(viewerData);
 
   return new Response(html, {

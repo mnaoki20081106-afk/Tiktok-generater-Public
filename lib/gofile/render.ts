@@ -1,0 +1,82 @@
+// 「ファイル共有風」モードの本番ページ描画。gofile.io の実データをその場で取得し、
+// 本家と同じマークアップ/CSSで表示する。アクセスのたびにライブでgofile APIを
+// 呼ぶ(mnaoki20081106-afk/tiktoklite-gofile のミラーサーバーと同じ方式)。
+// ダウンロード等の操作は全て遷移先URL(TikTok側)へのリンクにする(本物のダウンロードはしない)。
+
+import { getContents, listFiles, GofileError, type GofileContents } from './client.ts';
+import { pageHtml, GOFILE_HEAD_ASSETS } from './layout.ts';
+import { managerTemplate, fileViewTemplate } from './templates.ts';
+import { escapeHtml, icon, type GofileItem } from './util.ts';
+
+function rewriteThumb(u: string | undefined): string {
+  return u ? `/api/gofile-thumb?u=${encodeURIComponent(u)}` : '';
+}
+
+export interface GofileRenderInput {
+  code: string;
+  title: string;
+  description: string;
+  destination: string;
+  slug: string;
+  origin: string;
+  ogpImageUrl: string;
+}
+
+function wrapDocument(title: string, description: string, ogImage: string, ogUrl: string, bodyInner: string, destHtml: string): string {
+  return `<!DOCTYPE html><html lang="en" class="h-full"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(description)}">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Gofile">
+<meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:url" content="${escapeHtml(ogUrl)}">${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : ''}
+${GOFILE_HEAD_ASSETS}
+<style>a.lc-go{cursor:pointer}a.lc-tapall{position:fixed;inset:0;z-index:9000;display:block;background:transparent;}</style>
+</head><body class="h-full bg-surface-base font-sans text-slate-200 antialiased">
+${pageHtml({ title, description, body: bodyInner, destHtml })}
+<a ${destHtml} class="lc-go lc-tapall" target="_top" rel="noreferrer noopener" aria-label="開く"></a>
+</body></html>`;
+}
+
+function errorPage(title: string, message: string, destHtml: string): string {
+  const body = `
+    <div class="mx-auto flex max-w-lg flex-col items-center py-10 text-center sm:py-16">
+      <div class="mb-5 flex size-16 items-center justify-center rounded-2xl bg-red-500/10 text-red-400 ring-1 ring-red-500/25">
+        ${icon('folder-search', 'size-7')}
+      </div>
+      <h1 class="text-xl font-bold text-white">${escapeHtml(title)}</h1>
+      <p class="mt-3 text-sm leading-relaxed text-slate-400">${escapeHtml(message)}</p>
+    </div>`;
+  return wrapDocument(title, message, '', '', body, destHtml);
+}
+
+export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<string> {
+  const destHtml = `href="${escapeHtml(input.destination)}"`;
+  let data: GofileContents;
+  try {
+    ({ data } = await getContents(input.code));
+  } catch (e) {
+    const gates: Record<string, { title: string; body: string }> = {
+      'error-notFound': { title: 'This content does not exist', body: 'The content you are looking for could not be found. It may have been removed after a period of inactivity or deleted by its owner.' },
+      'error-notPublic': { title: 'This content is not publicly accessible', body: 'To make this content publicly accessible, its owner must change its visibility settings.' },
+      'error-password': { title: 'This content is password protected', body: 'Enter the password shared by the owner to continue.' },
+    };
+    const code = e instanceof GofileError ? e.code : 'unknown';
+    const g = gates[code] || { title: 'Could not load this folder', body: `An unexpected error occurred (${code}).` };
+    return errorPage(g.title, g.body, destHtml);
+  }
+
+  const ogImage = input.ogpImageUrl || '';
+  const ogUrl = `${input.origin}/${input.slug}`;
+
+  if (data.type === 'file') {
+    const f: GofileItem = { ...(data as unknown as GofileItem), thumbnail: rewriteThumb(data.thumbnail) };
+    const body = fileViewTemplate(f, destHtml);
+    return wrapDocument(data.name || input.title, `Download ${data.name} on Gofile.`, ogImage, ogUrl, body, destHtml);
+  }
+
+  const items = listFiles(data).map((it) => ({ ...it, thumbnail: it.type === 'file' ? rewriteThumb(it.thumbnail) : it.thumbnail }));
+  const body = managerTemplate(data, items, destHtml);
+  return wrapDocument(data.name || input.title, 'Browse, upload, organize and share Gofile content.', ogImage, ogUrl, body, destHtml);
+}

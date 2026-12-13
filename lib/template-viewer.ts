@@ -21,6 +21,11 @@ export type TemplateOptions = {
   // 元サイトの <html>/<body> のclass等(ダークモード/テーマ切り替えなど)。
   // body.innerHTMLだけでは複製されないCSSセレクタのマッチを再現するために使う。
   siteCloneHtmlAttrs?: string; siteCloneBodyAttrs?: string;
+  // 「ファイル共有風」モード専用: gofile.ioの共有コード。設定されている間、本番
+  // ページ(app/[slug]/route.ts)はアクセスのたびにgofile.ioの実データをライブ取得し、
+  // 本家と同じ見た目(lib/gofile/配下)で描画する(lib/gofile/render.ts)。
+  // タイトル/件数はエディターでの確認表示にだけ使う(本番の表示内容はライブ取得優先)。
+  gofileCode?: string; gofileTitle?: string; gofileItemCount?: number;
 };
 export type TemplateSettings = Partial<Record<TemplateMode, TemplateOptions>>;
 export const LINK_CARD_DEFAULT_DIALOG = '"Tiktok" で開きますか？';
@@ -179,6 +184,21 @@ ${o.siteCloneHeadExtra ? `<style>${o.siteCloneHeadExtra}</style>` : ''}
 ${guardCss}</head><body${bodyAttrs}>${o.siteCloneBodyHtml || ''}${tapRedirect}</body></html>`;
 }
 
+// 「ファイル共有風」モードのエディター内プレビュー用。本番ページは毎回gofile.ioを
+// ライブ取得して本家と同じ見た目で描画する(lib/gofile/render.ts、非同期)ため、
+// 同期処理であるこの関数内では再現できない。ここでは設定内容の確認カードだけ表示する。
+function renderGofileEditorPreviewHtml(d: TemplateData, o: TemplateOptions): string {
+  const typeLabel = o.gofileItemCount === 1 ? 'ファイル' : 'フォルダ';
+  const body = `<main style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0b1220;color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;text-align:center">
+<div style="max-width:320px">
+<p style="font-size:13px;color:#94a3b8;margin:0 0 8px">Gofile風プレビュー</p>
+<p style="font-size:16px;font-weight:700;margin:0 0 6px;word-break:break-all">${esc(o.gofileTitle || o.gofileCode || '')}</p>
+<p style="font-size:13px;color:#64748b;margin:0">${typeLabel}${typeof o.gofileItemCount === 'number' ? ` ・ ${o.gofileItemCount}件` : ''}</p>
+<p style="font-size:12px;color:#475569;margin:16px 0 0">公開ページでは gofile.io の実際の見た目をそのまま表示します</p>
+</div></main>`;
+  return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.title)}</title></head><body>${body}</body></html>`;
+}
+
 export function renderAlternateViewerHtml(
   d: TemplateData,
   { preview = false, editorToken = '', focusRows = false }: { preview?: boolean; editorToken?: string; focusRows?: boolean } = {}
@@ -187,6 +207,10 @@ export function renderAlternateViewerHtml(
     const lcOpts = d.templateSettings?.['link-card'] ?? {};
     if (lcOpts.siteCloneBodyHtml) return renderSiteCloneViewerHtml(d, lcOpts, preview);
     return renderLinkCardViewerHtml(d, preview);
+  }
+  if (d.templateMode === 'file') {
+    const fOpts = d.templateSettings?.file ?? {};
+    if (fOpts.gofileCode) return renderGofileEditorPreviewHtml(d, fOpts);
   }
   const mode = d.templateMode === 'tiktok' ? 'news' : d.templateMode;
   const layout = TEMPLATE_LAYOUTS[mode] ?? TEMPLATE_LAYOUTS.news;

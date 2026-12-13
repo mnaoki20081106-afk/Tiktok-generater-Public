@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { getContents, listFiles, extractGofileCode, GofileError } from '../lib/gofile/client.ts';
+import { renderGofileLiveHtml } from '../lib/gofile/render.ts';
+
+// --- extractGofileCode: URL/コードどちらでも受け付ける ---
+assert.equal(extractGofileCode('https://gofile.io/d/AbC123'), 'AbC123', 'gofile.io share URL -> code');
+assert.equal(extractGofileCode('  AbC123  '), 'AbC123', 'bare code (with whitespace) -> code');
+assert.equal(extractGofileCode(''), null, 'empty input -> null');
+assert.equal(extractGofileCode('https://example.com/not-gofile'), null, 'non-gofile URL with no code-like path -> null');
+
+// --- fetchSiteClone系と同様、ネットワークなしでgofile.io/api.gofile.ioをモックして検証 ---
+const WT_SOURCE = 'globalThis.generateWT = function(token) { return "wt-" + token; };';
+const FOLDER_FIXTURE = {
+  status: 'ok',
+  data: {
+    id: 'AbC123',
+    type: 'folder',
+    name: 'テストフォルダ',
+    public: true,
+    createTime: 1700000000,
+    childrenCount: 2,
+    children: {
+      f1: { id: 'f1', type: 'file', name: 'photo.jpg', size: 102400, mimetype: 'image/jpeg', createTime: 1700000001, thumbnail: 'https://store1.gofile.io/thumb/f1.jpg' },
+      f2: { id: 'f2', type: 'folder', name: 'サブフォルダ', childrenCount: 3, createTime: 1700000002 },
+    },
+  },
+};
+const SINGLE_FILE_FIXTURE = {
+  status: 'ok',
+  data: { id: 'File9', type: 'file', name: 'archive.zip', size: 5000000, mimetype: 'application/zip', createTime: 1700000003 },
+};
+
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input);
+  if (url === 'https://api.gofile.io/accounts' && init?.method === 'POST') {
+    return new Response(JSON.stringify({ status: 'ok', data: { token: 'guest-token-1' } }), { status: 200 });
+  }
+  if (url === 'https://gofile.io/js/wt.obf.js') {
+    return new Response(WT_SOURCE, { status: 200 });
+  }
+  if (url.startsWith('https://api.gofile.io/contents/AbC123')) {
+    const auth = (init?.headers as Record<string, string>)?.Authorization;
+    const wt = (init?.headers as Record<string, string>)?.['X-Website-Token'];
+    assert.equal(auth, 'Bearer guest-token-1', 'contents request authenticated with the guest token');
+    assert.equal(wt, 'wt-guest-token-1', 'contents request carries the wt.obf.js-generated website token');
+    return new Response(JSON.stringify(FOLDER_FIXTURE), { status: 200 });
+  }
+  if (url.startsWith('https://api.gofile.io/contents/File9')) {
+    return new Response(JSON.stringify(SINGLE_FILE_FIXTURE), { status: 200 });
+  }
+  if (url.startsWith('https://api.gofile.io/contents/Missing')) {
+    return new Response(JSON.stringify({ status: 'error-notFound' }), { status: 404 });
+  }
+  throw new Error(`unexpected fetch: ${url}`);
+}) as typeof fetch;
+
+try {
+  const { data } = await getContents('AbC123');
+  assert.equal(data.name, 'テストフォルダ', 'folder contents fetched via the wt-signed API call');
+  const items = listFiles(data);
+  assert.equal(items.length, 2, 'listFiles flattens direct children');
+
+  await assert.rejects(() => getContents('Missing'), GofileError, 'API error maps to GofileError');
+
+  // --- renderGofileLiveHtml: フォルダ(マネージャー表示) ---
+  const destination = 'https://lite.tiktok.com/t/test/';
+  const html = await renderGofileLiveHtml({
+    code: 'AbC123', title: 'fallback title', description: 'fallback desc',
+    destination, slug: 'myslug', origin: 'https://example.test', ogpImageUrl: '',
+  });
+  assert.ok(html.includes('テストフォルダ'), 'folder name rendered');
+  assert.ok(html.includes('photo.jpg') && html.includes('サブフォルダ'), 'both file and folder children rendered');
+  assert.ok(html.includes('/api/gofile-thumb?u=https%3A%2F%2Fstore1.gofile.io%2Fthumb%2Ff1.jpg'), 'thumbnail proxied through our own endpoint, not linked directly to gofile CDN');
+  assert.ok(html.includes('/api/gofile-mirror/assets/css/app.css'), 'real gofile.io CSS loaded through our mirror proxy for a pixel-accurate look');
+  assert.ok(!/href="https:\/\/gofile\.io/.test(html), 'no direct links back to the real gofile.io (everything goes through our own proxy or the destination)');
+  const hrefMatches = Array.from(html.matchAll(/class="lc-go[^"]*"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*class="lc-go/g));
+  assert.ok(hrefMatches.length > 5, 'many lc-go actionable links present (download/preview/share/sidebar/etc.)');
+  for (const m of hrefMatches) {
+    const href = m[1] ?? m[2];
+    assert.equal(href, destination, 'every lc-go link (download, preview, sidebar nav, footer, ...) points straight at the redirect destination, never a real gofile action');
+  }
+  assert.ok(html.includes('class="lc-go lc-tapall"') && html.includes('position:fixed;inset:0;z-index:9000'), 'a full-page tap-anywhere overlay also redirects to the destination, as a safety net');
+  assert.ok(html.includes(`href="${destination}" class="lc-go lc-tapall"`), 'the full-page overlay itself targets the destination');
+
+  // --- renderGofileLiveHtml: 単一ファイル共有(ファイル詳細表示) ---
+  const fileHtml = await renderGofileLiveHtml({
+    code: 'File9', title: 'fallback', description: 'fallback',
+    destination, slug: 'myslug', origin: 'https://example.test', ogpImageUrl: '',
+  });
+  assert.ok(fileHtml.includes('archive.zip'), 'single-file share renders the file-view template');
+  assert.ok(fileHtml.includes('Download</a>'), 'download button present (links to destination, not a real file)');
+
+  // --- renderGofileLiveHtml: エラー時も遷移先へのタップ導線は保つ ---
+  const errHtml = await renderGofileLiveHtml({
+    code: 'Missing', title: 'fallback', description: 'fallback',
+    destination, slug: 'myslug', origin: 'https://example.test', ogpImageUrl: '',
+  });
+  assert.ok(errHtml.includes('This content does not exist'), 'not-found gate message shown');
+  assert.ok(errHtml.includes('class="lc-go lc-tapall"'), 'even the error page keeps the tap-anywhere redirect overlay');
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
+console.log('✅ Gofile風「ファイル共有」モード (lib/gofile/*) checks passed');

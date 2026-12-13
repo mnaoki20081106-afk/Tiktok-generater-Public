@@ -851,12 +851,15 @@ export function DashboardForm({
             const data = await response.json().catch(() => null) as {
               headExtra?: string; bodyHtml?: string; title?: string; error?: string;
               ogTitle?: string; ogDescription?: string; ogImageDataUrl?: string; ogCardType?: 'large' | 'small';
+              htmlAttrs?: string; bodyAttrs?: string;
             } | null;
             if (!response.ok || !data?.bodyHtml) throw new Error(data?.error || 'サイトを取得できませんでした。');
             options.siteCloneUrl = target;
             options.siteCloneHeadExtra = data.headExtra || '';
             options.siteCloneBodyHtml = data.bodyHtml;
             options.siteCloneTitle = data.title || '';
+            options.siteCloneHtmlAttrs = data.htmlAttrs || '';
+            options.siteCloneBodyAttrs = data.bodyAttrs || '';
             // OGP(タイトル・説明・画像・カード種別)も参考サイトの内容で上書きする。保存後は
             // 通常のOGP欄として普通に編集できるので、ユーザーが好きに上書き可能。カード種別は
             // 参考サイトの実際のtwitter:card(summary/summary_large_image)に自動で合わせる。
@@ -890,6 +893,7 @@ export function DashboardForm({
           clearBtn.textContent = 'コピーを削除して通常のリンクカードに戻す';
           clearBtn.addEventListener('click', () => {
             delete options.siteCloneHeadExtra; delete options.siteCloneBodyHtml; delete options.siteCloneTitle;
+            delete options.siteCloneHtmlAttrs; delete options.siteCloneBodyAttrs;
             saveState(); renderModeFields(); syncAlternatePreview();
           });
           actions.append(clearBtn);

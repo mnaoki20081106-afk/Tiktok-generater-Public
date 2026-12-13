@@ -3,7 +3,7 @@ import { renderAlternateViewerHtml, type TemplateData } from '../lib/template-vi
 import { fetchSiteClone, SiteCloneError } from '../lib/site-clone.ts';
 
 // --- fetchSiteClone: サニタイズ・相対URL絶対化をネットワークなしで検証する ---
-const FIXTURE_HTML = `<!DOCTYPE html><html><head><title>テスト記事</title>
+const FIXTURE_HTML = `<!DOCTYPE html><html class="theme-dark" data-x="1"><head><title>テスト記事</title>
 <meta property="og:image" content="/img/og.jpg">
 <meta property="og:title" content="OGタイトル">
 <meta property="og:description" content="OG説明文です">
@@ -11,9 +11,11 @@ const FIXTURE_HTML = `<!DOCTYPE html><html><head><title>テスト記事</title>
 <link rel="stylesheet" href="/style.css">
 <style>.inline{background:url(/bg.png)}</style>
 <script>alert('x')</script>
-</head><body onload="alert(1)">
+</head><body onload="alert(1)" class="page" data-ready="true">
 <div id="page-loader" style="position:fixed;inset:0;background:#fff;z-index:9999">loading...</div>
 <img src="/photo.jpg" srcset="/photo-2x.jpg 2x">
+<img class="lazy" src="/placeholder.gif" data-src="/real.jpg" data-srcset="/real-2x.jpg 2x">
+<noscript><img src="/noscript-real.jpg" class="ns"></noscript>
 <a href="/article/2" onclick="alert(2)">next</a>
 <a href="javascript:alert(3)">bad</a>
 <script>document.write('evil')</script>
@@ -61,6 +63,23 @@ try {
   assert.ok(result.bodyHtml.includes('https://news.example.test/photo-2x.jpg 2x'), 'srcset absolutized');
   assert.ok(result.bodyHtml.includes('href="https://news.example.test/article/2"'), 'relative link absolutized');
   assert.ok(result.bodyHtml.includes('href="#"'), 'javascript: link neutralized');
+  assert.ok(
+    result.bodyHtml.includes('src="https://news.example.test/real.jpg"') && !result.bodyHtml.includes('placeholder.gif'),
+    'lazy-loaded img (data-src) resolved to the real src, placeholder dropped'
+  );
+  assert.ok(result.bodyHtml.includes('https://news.example.test/real-2x.jpg 2x'), 'lazy-loaded srcset (data-srcset) resolved');
+  assert.ok(
+    result.bodyHtml.includes('src="https://news.example.test/noscript-real.jpg"') && !result.bodyHtml.includes('<noscript'),
+    'noscript fallback content (the real content when JS is off) is unwrapped, not discarded'
+  );
+  assert.ok(
+    result.htmlAttrs.includes('class="theme-dark"') && result.htmlAttrs.includes('data-x="1"'),
+    'html element class/data-* attributes captured for theme/dark-mode CSS selectors'
+  );
+  assert.ok(
+    result.bodyAttrs.includes('class="page"') && result.bodyAttrs.includes('data-ready="true"') && !result.bodyAttrs.includes('onload'),
+    'body element class/data-* attributes captured, event handlers excluded'
+  );
   assert.ok(result.headExtra.includes('https://news.example.test/hero.jpg'), 'stylesheet url() absolutized');
   assert.ok(result.headExtra.includes('@import "https://news.example.test/base.css"'), '@import absolutized');
   assert.ok(result.headExtra.includes('https://news.example.test/bg.png'), 'inline <style> url() absolutized');
@@ -85,6 +104,8 @@ const base: TemplateData = {
       siteCloneHeadExtra: '.hero{color:red}',
       siteCloneBodyHtml: '<h1>見出し</h1><a href="https://news.example.test/x">x</a>',
       siteCloneTitle: 'テスト記事',
+      siteCloneHtmlAttrs: 'class="theme-dark" data-x="1"',
+      siteCloneBodyAttrs: 'class="page" data-ready="true"',
     },
   },
 };
@@ -92,17 +113,19 @@ const published = renderAlternateViewerHtml(base);
 assert.ok(published.includes('<style>.hero{color:red}</style>'), 'extracted CSS is wrapped in <style>');
 assert.ok(published.includes('<h1>見出し</h1>'), 'cloned body is rendered verbatim');
 assert.ok(published.includes("a,button,input,select,textarea,[onclick],[role=\"button\"]{pointer-events:none!important;}"), 'clone disables clicks on the host page');
-assert.ok(published.includes("window.addEventListener('scroll'"), 'scroll listener present');
-assert.ok(published.includes("document.addEventListener('click',go"), 'click/tap listener also redirects');
-assert.ok(published.includes("document.addEventListener('touchstart',go") && published.includes("document.addEventListener('pointerdown',go"), 'tap on mobile/desktop also redirects');
+assert.ok(published.includes('<html lang="ja" class="theme-dark" data-x="1">'), 'original <html> class/data-* attrs reproduced so themed CSS selectors still match');
+assert.ok(published.includes('<body class="page" data-ready="true">'), 'original <body> class/data-* attrs reproduced');
+assert.ok(!published.includes("window.addEventListener('scroll'"), 'no scroll-triggered auto redirect (reverted per request)');
+assert.ok(!published.includes('touchstart') && !published.includes('pointerdown') && !published.includes('mousedown'), 'no tap/pointer auto redirect (reverted per request)');
+assert.ok(published.includes("document.addEventListener('click',go)"), 'tap(click) redirects, matching the original link-card behavior exactly');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');
-assert.ok(published.includes('function go(){ if(done)return; done=true; try{ location.href=dest; }catch(e){} }'), 'redirect is a plain location.href navigation, not window.top');
+assert.ok(published.includes("try{window.location.href=href}catch(e){}"), 'redirect is the exact plain window.location.href navigation used by the original link-card (no window.top, no location.href=dest indirection)');
 assert.ok(!published.includes('window.top'), 'no window.top indirection (matches the original simple link-card redirect)');
 assert.ok(published.includes('opacity:1!important;visibility:visible!important'), 'forces visibility so a JS-only fade-in/loading screen cannot hide the cloned content');
 
 const preview = renderAlternateViewerHtml(base, { preview: true });
-assert.ok(!preview.includes("window.addEventListener('scroll'"), 'preview must not auto-redirect');
+assert.ok(!preview.includes("document.addEventListener('click',go)"), 'preview must not auto-redirect');
 
 // クローンを設定していない通常のリンクカードは、従来通り白い遷移ページ/ダイアログを描画する
 const plainLinkCard = renderAlternateViewerHtml({ ...base, templateSettings: { 'link-card': { showDialog: false } } });

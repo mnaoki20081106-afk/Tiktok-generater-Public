@@ -18,6 +18,9 @@ export type TemplateOptions = {
   // 済ませたHTML断片。設定されている間は通常のリンクカード(白い遷移ページ/
   // ダイアログ)ではなくこちらを描画する。
   siteCloneUrl?: string; siteCloneHeadExtra?: string; siteCloneBodyHtml?: string; siteCloneTitle?: string;
+  // 元サイトの <html>/<body> のclass等(ダークモード/テーマ切り替えなど)。
+  // body.innerHTMLだけでは複製されないCSSセレクタのマッチを再現するために使う。
+  siteCloneHtmlAttrs?: string; siteCloneBodyAttrs?: string;
 };
 export type TemplateSettings = Partial<Record<TemplateMode, TemplateOptions>>;
 export const LINK_CARD_DEFAULT_DIALOG = '"Tiktok" で開きますか？';
@@ -145,30 +148,29 @@ body{background:#000;color:#fff}
 // プレビュー/本番どちらでも、リンクやボタンは無効化してタップでの離脱を防ぎ、
 // スクロール/ホイール/タップ/クリックいずれかを検知した時点で遷移先へリダイレクトする。
 function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview: boolean): string {
-  const destinationJson = JSON.stringify(safeUrl(d.tiktokUrl) || '#');
+  const hrefJson = JSON.stringify(safeUrl(d.tiktokUrl) || '#').replace(/</g, '\\u003c');
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
   const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
   // 元サイトのJSは一切実行しないため、JSでフェードイン/ローディング画面を消す作りの
   // サイトだと白い画面のまま覆われて見えなくなる。安全網として opacity/visibility を
   // 強制し、よくあるローディング用オーバーレイの要素もあらかじめ除去している
-  // (lib/site-clone.ts の removeLoadingOverlays)。
+  // (lib/site-clone.ts の unwrapNoscript/resolveLazyImages)。
   const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}html,body,body>*{opacity:1!important;visibility:visible!important;}</style>`;
-  const scrollRedirect = preview ? '' : `<script>(function(){
-    var done=false,dest=${destinationJson};
-    function go(){ if(done)return; done=true; try{ location.href=dest; }catch(e){} }
-    var startY=window.scrollY||document.documentElement.scrollTop||0;
-    window.addEventListener('scroll',function(){ var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true});
-    window.addEventListener('wheel',go,{passive:true});
-    window.addEventListener('touchmove',go,{passive:true});
-    document.addEventListener('touchstart',go,{passive:true});
-    document.addEventListener('pointerdown',go,{passive:true});
-    document.addEventListener('mousedown',go,{passive:true});
-    document.addEventListener('click',go,{passive:true});
+  const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
+  // 「サイトをコピー」導入前の通常のリンクカードと全く同じ、タップ(click)で
+  // 一度だけ遷移させる単純な方式に合わせる(スクロール等での自動遷移は行わない)。
+  const tapRedirect = preview ? '' : `<script>(function(){
+    var href=${hrefJson};
+    var tapped=false;
+    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=href}catch(e){}}
+    document.addEventListener('click',go);
   })();</script>`;
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
+  const htmlAttrs = o.siteCloneHtmlAttrs ? ` ${o.siteCloneHtmlAttrs}` : '';
+  const bodyAttrs = o.siteCloneBodyAttrs ? ` ${o.siteCloneBodyAttrs}` : '';
+  return `<!DOCTYPE html><html lang="ja"${htmlAttrs}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="article"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
 ${o.siteCloneHeadExtra ? `<style>${o.siteCloneHeadExtra}</style>` : ''}
-${guardCss}</head><body>${o.siteCloneBodyHtml || ''}${scrollRedirect}</body></html>`;
+${guardCss}</head><body${bodyAttrs}>${o.siteCloneBodyHtml || ''}${tapRedirect}</body></html>`;
 }
 
 export function renderAlternateViewerHtml(

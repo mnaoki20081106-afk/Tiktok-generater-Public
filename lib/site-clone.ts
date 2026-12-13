@@ -185,9 +185,49 @@ const LOADING_OVERLAY_SELECTOR =
   '[class*="loader" i],[class*="loading-screen" i],[class*="loading-overlay" i],[class*="preloader" i],' +
   '[class*="splash-screen" i],[class*="page-loader" i],[class*="pageloader" i]';
 
+// <noscript> の中身は「JSが動かない場合に表示する本来のコンテンツ」であり、
+// このクローンはまさにその状況(JS一切実行なし)なので、消さずに展開して使う。
+// よくある遅延読み込み画像の <noscript><img src=本物></noscript> フォールバックを救う。
+function unwrapNoscript(document: Document) {
+  for (const el of Array.from(document.querySelectorAll('noscript'))) {
+    const parent = el.parentNode;
+    if (!parent) continue;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    el.remove();
+  }
+}
+
+// JSベースの遅延読み込み(lazysizes等)は data-src 系の属性に本物のURLを持ち、
+// src にはプレースホルダー(1x1透明画像やぼかし画像)しか入れない作りが多い。
+// JSを実行しないこのクローンでは本物が永遠に表示されないため、よくある
+// data-* 属性があれば src/srcset をそちらで上書きする。
+const LAZY_SRC_ATTRS = ['data-src', 'data-lazy-src', 'data-original', 'data-lazy', 'data-url'];
+const LAZY_SRCSET_ATTRS = ['data-srcset', 'data-lazy-srcset'];
+
+function resolveLazyImages(document: Document) {
+  for (const el of Array.from(document.querySelectorAll('img, source'))) {
+    for (const attr of LAZY_SRC_ATTRS) {
+      const v = el.getAttribute(attr);
+      if (v && v.trim()) {
+        el.setAttribute('src', v.trim());
+        break;
+      }
+    }
+    for (const attr of LAZY_SRCSET_ATTRS) {
+      const v = el.getAttribute(attr);
+      if (v && v.trim()) {
+        el.setAttribute('srcset', v.trim());
+        break;
+      }
+    }
+  }
+}
+
 function sanitizeDocument(document: Document) {
+  unwrapNoscript(document);
+  resolveLazyImages(document);
   for (const el of Array.from(
-    document.querySelectorAll('script, noscript, base, template, iframe, object, embed, link[rel="manifest"], link[rel~="preload"], link[rel~="modulepreload"]')
+    document.querySelectorAll('script, base, template, iframe, object, embed, link[rel="manifest"], link[rel~="preload"], link[rel~="modulepreload"]')
   )) {
     el.remove();
   }
@@ -203,6 +243,21 @@ function sanitizeDocument(document: Document) {
       if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
     }
   }
+}
+
+// <html>/<body> 自体の class・style・data-* 属性(ダークモードやテーマ切り替え、
+// レイアウト用のクラスなど)は innerHTML だけでは複製されず、CSS セレクタが
+// body.xxx 等にマッチしなくなって見た目が崩れる。安全な属性だけ許可リストで複製する。
+const SAFE_ROOT_ATTR = /^(class|style|dir|lang)$/i;
+function serializeRootAttrs(el: Element | null): string {
+  if (!el) return '';
+  const parts: string[] = [];
+  for (const attr of Array.from(el.attributes)) {
+    if (!SAFE_ROOT_ATTR.test(attr.name) && !/^data-/i.test(attr.name)) continue;
+    const value = attr.value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    parts.push(`${attr.name}="${value}"`);
+  }
+  return parts.join(' ');
 }
 
 export interface SiteCloneResult {
@@ -222,6 +277,11 @@ export interface SiteCloneResult {
    *  推測する。post-link.net側の「大きい画像」/「小さい画像+ドメイン」設定を
    *  自動で合わせるために使う。 */
   ogCardType: 'large' | 'small';
+  /** 元サイトの <html class="..." data-theme="..."> 等。body.innerHTMLだけでは
+   *  複製されない、ダークモード/テーマ切り替え用のクラス等を再現するために使う。 */
+  htmlAttrs: string;
+  /** 元サイトの <body class="..." style="..."> 等。同上。 */
+  bodyAttrs: string;
 }
 
 export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
@@ -289,6 +349,8 @@ export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
     ogCardType = w > 0 && h > 0 && w / h < 1.3 ? 'small' : 'large';
   }
 
+  const htmlAttrs = serializeRootAttrs(document.documentElement);
+  const bodyAttrs = serializeRootAttrs(document.body);
   const bodyHtml = document.body ? document.body.innerHTML : '';
   if (!bodyHtml.trim()) throw new SiteCloneError('ページの本文を取得できませんでした。');
 
@@ -302,5 +364,7 @@ export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
     ogDescription,
     ogImageDataUrl,
     ogCardType,
+    htmlAttrs,
+    bodyAttrs,
   };
 }

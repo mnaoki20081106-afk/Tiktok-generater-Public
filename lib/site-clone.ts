@@ -318,7 +318,8 @@ export interface SiteCloneResult {
 }
 
 const BROWSER_NAV_TIMEOUT_MS = 20_000;
-const BROWSER_SETTLE_MS = 600;
+// 遅延読み込み(ヘッダー・本文を後からJSで差し込むサイト)を待つための余白。
+const BROWSER_SETTLE_MS = 1_500;
 
 /** 内部で使う最小限のブラウザ型(puppeteer-coreを直接importせず動的ロードするため)。 */
 interface MinimalBrowser {
@@ -408,6 +409,42 @@ async function renderWithBrowser(pageUrl: URL): Promise<string> {
     }
     await page.evaluate(() => new Promise<void>((r) => setTimeout(() => r(), 0))).catch(() => {});
     await new Promise((r) => setTimeout(r, BROWSER_SETTLE_MS));
+    // styled-components等の「CSSOMにしか存在しない(<style>のテキストが空の)」CSSを
+    // その<style>要素のテキストに書き戻す。outerHTMLだけでは失われるため。順序は保つ。
+    await page
+      .evaluate(() => {
+        try {
+          document.querySelectorAll('style').forEach((el) => {
+            try {
+              const rules = el.sheet && el.sheet.cssRules;
+              if (!el.textContent?.trim() && rules && rules.length) {
+                el.textContent = Array.from(rules)
+                  .map((r) => r.cssText)
+                  .join('\n');
+              }
+            } catch {
+              /* cross-origin sheet 等は無視 */
+            }
+          });
+          const adopted = ((document as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets || [])
+            .flatMap((sh) => {
+              try {
+                return Array.from(sh.cssRules).map((r) => r.cssText);
+              } catch {
+                return [] as string[];
+              }
+            });
+          if (adopted.length) {
+            const el = document.createElement('style');
+            el.setAttribute('data-clone-adopted', '1');
+            el.textContent = adopted.join('\n');
+            document.head.appendChild(el);
+          }
+        } catch {
+          /* materialize 失敗は致命的でない */
+        }
+      })
+      .catch(() => {});
     const html = (await page.content()) || '';
     if (!html.trim()) throw new SiteCloneError('ページの内容を取得できませんでした。');
     return html.length > MAX_HTML_BYTES * 2 ? html.slice(0, MAX_HTML_BYTES * 2) : html;

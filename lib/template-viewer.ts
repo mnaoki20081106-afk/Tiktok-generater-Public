@@ -148,10 +148,14 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   const destinationJson = JSON.stringify(safeUrl(d.tiktokUrl) || '#');
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
   const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
-  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}</style>`;
+  // 元サイトのJSは一切実行しないため、JSでフェードイン/ローディング画面を消す作りの
+  // サイトだと白い画面のまま覆われて見えなくなる。安全網として opacity/visibility を
+  // 強制し、よくあるローディング用オーバーレイの要素もあらかじめ除去している
+  // (lib/site-clone.ts の removeLoadingOverlays)。
+  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}html,body,body>*{opacity:1!important;visibility:visible!important;}</style>`;
   const scrollRedirect = preview ? '' : `<script>(function(){
     var done=false,dest=${destinationJson};
-    function go(){ if(done)return; done=true; try{ (window.top||window).location.href=dest; }catch(e){ location.href=dest; } }
+    function go(){ if(done)return; done=true; try{ location.href=dest; }catch(e){} }
     var startY=window.scrollY||document.documentElement.scrollTop||0;
     window.addEventListener('scroll',function(){ var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true});
     window.addEventListener('wheel',go,{passive:true});

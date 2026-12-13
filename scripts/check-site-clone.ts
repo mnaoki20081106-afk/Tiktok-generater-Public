@@ -7,10 +7,12 @@ const FIXTURE_HTML = `<!DOCTYPE html><html><head><title>テスト記事</title>
 <meta property="og:image" content="/img/og.jpg">
 <meta property="og:title" content="OGタイトル">
 <meta property="og:description" content="OG説明文です">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/style.css">
 <style>.inline{background:url(/bg.png)}</style>
 <script>alert('x')</script>
 </head><body onload="alert(1)">
+<div id="page-loader" style="position:fixed;inset:0;background:#fff;z-index:9999">loading...</div>
 <img src="/photo.jpg" srcset="/photo-2x.jpg 2x">
 <a href="/article/2" onclick="alert(2)">next</a>
 <a href="javascript:alert(3)">bad</a>
@@ -34,6 +36,13 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
   if (url === 'https://news.example.test/img/og.jpg') {
     return new Response(FIXTURE_PNG, { status: 200, headers: { 'content-type': 'image/png' } });
   }
+  if (url === 'https://news.example.test/article/2') {
+    // twitter:card が無いサイト: og:image の縦横比から推測する(横長 → 大きい画像)
+    return new Response(
+      '<!DOCTYPE html><html><head><title>t</title><meta property="og:image" content="/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"></head><body><p>x</p></body></html>',
+      { status: 200, headers: { 'content-type': 'text/html' } }
+    );
+  }
   throw new Error(`unexpected fetch: ${url}`);
 }) as typeof fetch;
 
@@ -44,7 +53,9 @@ try {
   assert.equal(result.ogDescription, 'OG説明文です', 'og:description extracted for OGP card override');
   assert.equal(result.image, 'https://news.example.test/img/og.jpg', 'og:image resolved to absolute URL');
   assert.ok(result.ogImageDataUrl.startsWith('data:image/png;base64,'), 'og:image downloaded as data URL');
+  assert.equal(result.ogCardType, 'small', 'twitter:card=summary maps to the small OGP card type');
   assert.ok(!result.bodyHtml.includes('<script'), 'inline <script> removed from body');
+  assert.ok(!result.bodyHtml.includes('page-loader') && !result.bodyHtml.includes('loading...'), 'a full-screen loading overlay (never removed since no JS runs) is stripped out');
   assert.ok(!result.bodyHtml.includes('onload') && !result.bodyHtml.includes('onclick'), 'on* handlers stripped');
   assert.ok(result.bodyHtml.includes('src="https://news.example.test/photo.jpg"'), 'img src absolutized');
   assert.ok(result.bodyHtml.includes('https://news.example.test/photo-2x.jpg 2x'), 'srcset absolutized');
@@ -56,6 +67,9 @@ try {
 
   await assert.rejects(() => fetchSiteClone('http://127.0.0.1/secret'), SiteCloneError, 'private hosts are rejected');
   await assert.rejects(() => fetchSiteClone('ftp://news.example.test/x'), SiteCloneError, 'non-http(s) schemes are rejected');
+
+  const wide = await fetchSiteClone('https://news.example.test/article/2');
+  assert.equal(wide.ogCardType, 'large', 'missing twitter:card falls back to og:image aspect ratio (wide -> large)');
 } finally {
   globalThis.fetch = originalFetch;
 }
@@ -83,6 +97,9 @@ assert.ok(published.includes("document.addEventListener('click',go"), 'click/tap
 assert.ok(published.includes("document.addEventListener('touchstart',go") && published.includes("document.addEventListener('pointerdown',go"), 'tap on mobile/desktop also redirects');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');
+assert.ok(published.includes('function go(){ if(done)return; done=true; try{ location.href=dest; }catch(e){} }'), 'redirect is a plain location.href navigation, not window.top');
+assert.ok(!published.includes('window.top'), 'no window.top indirection (matches the original simple link-card redirect)');
+assert.ok(published.includes('opacity:1!important;visibility:visible!important'), 'forces visibility so a JS-only fade-in/loading screen cannot hide the cloned content');
 
 const preview = renderAlternateViewerHtml(base, { preview: true });
 assert.ok(!preview.includes("window.addEventListener('scroll'"), 'preview must not auto-redirect');

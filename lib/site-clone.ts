@@ -177,6 +177,14 @@ function absolutizeAssetUrls(document: Document, base: URL) {
   }
 }
 
+// スクリプトを一切実行しないため、JSでフェードイン/除去する前提のローディング画面
+// (白いオーバーレイ等)が残ったままになり、本文が完全に隠れてしまうことがある。
+// よくあるローディング用要素のid/classパターンに一致するものは丸ごと除去する。
+const LOADING_OVERLAY_SELECTOR =
+  '[id*="loader" i],[id*="loading" i],[id*="preloader" i],[id*="splash" i],[id*="page-transition" i],' +
+  '[class*="loader" i],[class*="loading-screen" i],[class*="loading-overlay" i],[class*="preloader" i],' +
+  '[class*="splash-screen" i],[class*="page-loader" i],[class*="pageloader" i]';
+
 function sanitizeDocument(document: Document) {
   for (const el of Array.from(
     document.querySelectorAll('script, noscript, base, template, iframe, object, embed, link[rel="manifest"], link[rel~="preload"], link[rel~="modulepreload"]')
@@ -186,6 +194,9 @@ function sanitizeDocument(document: Document) {
   for (const meta of Array.from(document.querySelectorAll('meta'))) {
     const httpEquiv = meta.getAttribute('http-equiv');
     if (httpEquiv && /refresh/i.test(httpEquiv)) meta.remove();
+  }
+  for (const el of Array.from(document.querySelectorAll(LOADING_OVERLAY_SELECTOR))) {
+    el.remove();
   }
   for (const el of Array.from(document.querySelectorAll('*'))) {
     for (const attr of Array.from(el.attributes)) {
@@ -206,6 +217,11 @@ export interface SiteCloneResult {
   ogDescription: string;
   /** og:imageをダウンロードしてdata URL化したもの。取得失敗時は空文字。 */
   ogImageDataUrl: string;
+  /** 参考サイトが実際に使っているOGPカードの種類。twitter:card(summary/
+   *  summary_large_image)から判定し、無ければog:image:width/heightの縦横比で
+   *  推測する。post-link.net側の「大きい画像」/「小さい画像+ドメイン」設定を
+   *  自動で合わせるために使う。 */
+  ogCardType: 'large' | 'small';
 }
 
 export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
@@ -259,6 +275,20 @@ export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
   }
   const ogImageDataUrl = image ? (await fetchOgImageDataUrl(image, MAX_OG_IMAGE_BYTES)) || '' : '';
 
+  const twitterCardMeta = (document.querySelector('meta[name="twitter:card"]')?.getAttribute('content') || '').trim().toLowerCase();
+  let ogCardType: 'large' | 'small';
+  if (twitterCardMeta === 'summary') {
+    ogCardType = 'small';
+  } else if (twitterCardMeta === 'summary_large_image') {
+    ogCardType = 'large';
+  } else {
+    // twitter:card が無いサイトは、og:image の縦横比から推測する(横長なら大きい画像、
+    // 正方形に近い/縦長ならアイコン的な小さい画像として扱う)。
+    const w = Number(document.querySelector('meta[property="og:image:width"]')?.getAttribute('content'));
+    const h = Number(document.querySelector('meta[property="og:image:height"]')?.getAttribute('content'));
+    ogCardType = w > 0 && h > 0 && w / h < 1.3 ? 'small' : 'large';
+  }
+
   const bodyHtml = document.body ? document.body.innerHTML : '';
   if (!bodyHtml.trim()) throw new SiteCloneError('ページの本文を取得できませんでした。');
 
@@ -271,5 +301,6 @@ export async function fetchSiteClone(rawUrl: string): Promise<SiteCloneResult> {
     ogTitle: ogTitleMeta || title,
     ogDescription,
     ogImageDataUrl,
+    ogCardType,
   };
 }

@@ -850,17 +850,19 @@ export function DashboardForm({
             const response = await fetch('/api/site-clone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: target }) });
             const data = await response.json().catch(() => null) as {
               headExtra?: string; bodyHtml?: string; title?: string; error?: string;
-              ogTitle?: string; ogDescription?: string; ogImageDataUrl?: string;
+              ogTitle?: string; ogDescription?: string; ogImageDataUrl?: string; ogCardType?: 'large' | 'small';
             } | null;
             if (!response.ok || !data?.bodyHtml) throw new Error(data?.error || 'サイトを取得できませんでした。');
             options.siteCloneUrl = target;
             options.siteCloneHeadExtra = data.headExtra || '';
             options.siteCloneBodyHtml = data.bodyHtml;
             options.siteCloneTitle = data.title || '';
-            // OGP(タイトル・説明・画像)も参考サイトの内容で上書きする。保存後は通常の
-            // OGPタイトル/説明/画像欄として普通に編集できるので、ユーザーが好きに上書き可能。
+            // OGP(タイトル・説明・画像・カード種別)も参考サイトの内容で上書きする。保存後は
+            // 通常のOGP欄として普通に編集できるので、ユーザーが好きに上書き可能。カード種別は
+            // 参考サイトの実際のtwitter:card(summary/summary_large_image)に自動で合わせる。
             if (data.ogTitle) ogpTitleInput.value = data.ogTitle;
             if (data.ogDescription) { descText = data.ogDescription; renderDesc(); }
+            if (data.ogCardType) { ogpCardTypeInput.value = data.ogCardType; syncOgpCardTypeUi(); }
             if (data.ogImageDataUrl) {
               try {
                 const ogBlob = await (await fetch(data.ogImageDataUrl)).blob();

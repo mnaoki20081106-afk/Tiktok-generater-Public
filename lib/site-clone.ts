@@ -411,16 +411,40 @@ async function renderWithBrowser(pageUrl: URL): Promise<string> {
     await new Promise((r) => setTimeout(r, BROWSER_SETTLE_MS));
     // styled-components等の「CSSOMにしか存在しない(<style>のテキストが空の)」CSSを
     // その<style>要素のテキストに書き戻す。outerHTMLだけでは失われるため。順序は保つ。
+    // ただし「ハイドレーション前に要素を隠す一過性ルール」(例: #yjnHeader{display:none})を
+    // 拾うと、JSを実行しない複製側ではそれが残り続けて本来見えている要素まで消えてしまう。
+    // そこで「今まさに画面に表示されている要素」を隠すルールだけは書き戻さない。
     await page
       .evaluate(() => {
+        // display:none / visibility:hidden を宣言し、かつ現在表示中の要素に当たるルールは
+        // 一過性の非表示とみなして除外する(本来は見えているのにJS無しで隠れるのを防ぐ)。
+        const hidesVisibleElement = (rule: CSSRule): boolean => {
+          try {
+            const sr = rule as CSSStyleRule;
+            if (!sr.selectorText) return false;
+            const decl = sr.style?.cssText || '';
+            if (!/(^|[;{\s])(display\s*:\s*none|visibility\s*:\s*(hidden|collapse))\b/i.test(decl)) return false;
+            const els = document.querySelectorAll(sr.selectorText);
+            for (const el of Array.from(els)) {
+              const r = (el as HTMLElement).getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) return true;
+            }
+          } catch {
+            /* 不正・複雑なセレクタは対象外 */
+          }
+          return false;
+        };
+        const serialize = (rules: CSSRuleList): string =>
+          Array.from(rules)
+            .filter((r) => !hidesVisibleElement(r))
+            .map((r) => r.cssText)
+            .join('\n');
         try {
           document.querySelectorAll('style').forEach((el) => {
             try {
               const rules = el.sheet && el.sheet.cssRules;
               if (!el.textContent?.trim() && rules && rules.length) {
-                el.textContent = Array.from(rules)
-                  .map((r) => r.cssText)
-                  .join('\n');
+                el.textContent = serialize(rules);
               }
             } catch {
               /* cross-origin sheet 等は無視 */
@@ -429,7 +453,7 @@ async function renderWithBrowser(pageUrl: URL): Promise<string> {
           const adopted = ((document as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets || [])
             .flatMap((sh) => {
               try {
-                return Array.from(sh.cssRules).map((r) => r.cssText);
+                return serialize(sh.cssRules);
               } catch {
                 return [] as string[];
               }
@@ -492,9 +516,24 @@ export async function fetchSiteClone(rawUrl: string, renderer: HtmlRenderer = de
   const html = await renderer(pageUrl);
   const { document } = parseHTML(html);
 
+  // <noscript> 内の <style>/<link> は「JSが無効なときだけ使うフォールバック」で、
+  // JS無効時にJS版の要素を隠す指定(例: Yahoo の <noscript><style>#yjnHeader{display:none}</style>)が
+  // 入っていることがある。この複製はJS描画後の状態を使うため、これらを取り込むと本来見えて
+  // いる要素まで消えてしまう。linkedom は <noscript> の中身もDOM化するので、CSS収集時に除外する。
+  const insideNoscript = (el: Element): boolean => {
+    let p: Node | null = el.parentNode;
+    while (p) {
+      if ((p as Element).tagName && (p as Element).tagName.toLowerCase() === 'noscript') return true;
+      p = p.parentNode;
+    }
+    return false;
+  };
+
   const styleParts: string[] = [];
   let cssBudget = MAX_CSS_BYTES_TOTAL;
-  const linkEls = Array.from(document.querySelectorAll('link[rel~="stylesheet"]')).slice(0, MAX_STYLESHEETS);
+  const linkEls = Array.from(document.querySelectorAll('link[rel~="stylesheet"]'))
+    .filter((el) => !insideNoscript(el as Element))
+    .slice(0, MAX_STYLESHEETS);
   for (const link of linkEls) {
     if (cssBudget <= 0) break;
     const href = link.getAttribute('href');
@@ -515,6 +554,7 @@ export async function fetchSiteClone(rawUrl: string, renderer: HtmlRenderer = de
     }
   }
   for (const styleEl of Array.from(document.querySelectorAll('style'))) {
+    if (insideNoscript(styleEl as Element)) continue;
     styleParts.push(rewriteCssUrls(styleEl.textContent || '', pageUrl));
   }
 

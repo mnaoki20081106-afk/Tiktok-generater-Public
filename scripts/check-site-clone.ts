@@ -22,6 +22,8 @@ const FIXTURE_HTML = `<!DOCTYPE html><html class="theme-dark" data-x="1"><head><
 <img class="lazy" src="/placeholder.gif" data-src="/real.jpg" data-srcset="/real-2x.jpg 2x">
 <noscript><img src="/noscript-real.jpg" class="ns"></noscript>
 <noscript>JavaScriptを有効にしてください。</noscript>
+<noscript><style>#js-header{display:none}</style></noscript>
+<header id="js-header">JS描画ヘッダー</header>
 <a href="/article/2" onclick="alert(2)">next</a>
 <a href="javascript:alert(3)">bad</a>
 <script>document.write('evil')</script>
@@ -97,6 +99,12 @@ try {
   assert.ok(result.headExtra.includes('https://news.example.test/hero.jpg'), 'stylesheet url() absolutized');
   assert.ok(result.headExtra.includes('@import "https://news.example.test/base.css"'), '@import absolutized');
   assert.ok(result.headExtra.includes('https://news.example.test/bg.png'), 'inline <style> url() absolutized');
+  // <noscript> 内の <style>(JS無効時だけのフォールバックで、JS描画済みの要素を隠す指定)は
+  // CSSに取り込まない。取り込むと本来見えているヘッダー等まで複製側で消えてしまう。
+  assert.ok(
+    !result.headExtra.includes('#js-header{display:none}') && !result.headExtra.includes('#js-header { display: none'),
+    'a <style> inside <noscript> that hides a JS-rendered element is not pulled into the clone CSS'
+  );
 
   await assert.rejects(() => fetchSiteClone('http://127.0.0.1/secret', staticRenderer), SiteCloneError, 'private hosts are rejected');
   await assert.rejects(() => fetchSiteClone('ftp://news.example.test/x', staticRenderer), SiteCloneError, 'non-http(s) schemes are rejected');

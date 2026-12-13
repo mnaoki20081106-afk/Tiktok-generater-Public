@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { randomUUID } from 'crypto';
-import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE } from '@/lib/device';
+import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE, HAD_DEVICE_COOKIE_HEADER } from '@/lib/device';
 import { isAdminEmail } from '@/lib/admin';
 import { hashClientIp } from '@/lib/request-identity';
 
@@ -19,6 +19,9 @@ export async function updateSession(request: NextRequest) {
   if (isNewDevice) {
     request.cookies.set(DEVICE_COOKIE, deviceId);
   }
+  // 取りこぼし調査用: 公開ページのルートハンドラが「閲覧者が最初から dvid Cookie を
+  // 持っていたか」を知るためのヘッダ。外部から送られた同名ヘッダは常に上書きする。
+  request.headers.set(HAD_DEVICE_COOKIE_HEADER, isNewDevice ? '0' : '1');
 
   let supabaseResponse = NextResponse.next({ request });
   const applyDeviceCookie = (res: NextResponse) => {

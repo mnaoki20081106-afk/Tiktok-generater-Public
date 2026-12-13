@@ -5,3 +5,6 @@
  */
 export const DEVICE_COOKIE = 'dvid';
 export const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 2;
+
+/** middleware が付ける内部ヘッダ: リクエスト時点で dvid Cookie を既に持っていたか ('1' / '0') */
+export const HAD_DEVICE_COOKIE_HEADER = 'x-dvid-had-cookie';

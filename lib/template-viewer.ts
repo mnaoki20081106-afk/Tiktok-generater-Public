@@ -89,14 +89,16 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const liveScript = preview ? '' : (showDialog
     ? `<script>(function(){
     var href=${hrefJson};
-    function go(){try{window.location.href=window.__linkCardHref||href}catch(e){}}
+    var tapped=false;
+    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=window.__linkCardHref||href}catch(e){}}
     var ok=document.getElementById('lc-ok'),cancel=document.getElementById('lc-cancel'),live=document.getElementById('lc-live');
     if(ok)ok.addEventListener('click',function(e){e.stopPropagation();go();});
     if(cancel)cancel.addEventListener('click',function(e){e.stopPropagation();go();});
   })();</script>`
     : `<script>(function(){
     var href=${hrefJson};
-    function go(){try{window.location.href=window.__linkCardHref||href}catch(e){}}
+    var tapped=false;
+    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=window.__linkCardHref||href}catch(e){}}
     document.addEventListener('click',go);
   })();</script>`);
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';

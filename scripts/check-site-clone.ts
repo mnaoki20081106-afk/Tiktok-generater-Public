@@ -154,7 +154,9 @@ assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.inclu
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');
 assert.ok(published.includes("try{window.location.href=href}catch(e){}"), 'redirect is the exact plain window.location.href navigation used by the original link-card (no window.top, no location.href=dest indirection)');
 assert.ok(!published.includes('window.top'), 'no window.top indirection (matches the original simple link-card redirect)');
-assert.ok(published.includes('opacity:1!important;visibility:visible!important'), 'forces visibility so a JS-only fade-in/loading screen cannot hide the cloned content');
+assert.ok(published.includes('html,body,body>*{opacity:1!important;}'), 'forces opacity so a JS-only fade-in/loading screen cannot hide the cloned content');
+assert.ok(published.includes('body>*:not([style*="visibility"]){visibility:visible!important;}'), 'forces visibility except for elements whose rendered inline style sets it (e.g. Yahoo #yjSearchPop stays hidden)');
+assert.ok(!/body>\*\{[^}]*visibility:visible/.test(published), 'no unconditional visibility override on body children');
 
 const preview = renderAlternateViewerHtml(base, { preview: true });
 assert.ok(!preview.includes("document.addEventListener('click',go)"), 'preview must not auto-redirect');

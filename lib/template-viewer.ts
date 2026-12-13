@@ -155,7 +155,10 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   // サイトだと白い画面のまま覆われて見えなくなる。安全網として opacity/visibility を
   // 強制し、よくあるローディング用オーバーレイの要素もあらかじめ除去している
   // (lib/site-clone.ts の unwrapNoscript/resolveLazyImages)。
-  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}html,body,body>*{opacity:1!important;visibility:visible!important;}</style>`;
+  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}html,body,body>*{opacity:1!important;}html,body,body>*:not([style*="visibility"]){visibility:visible!important;}</style>`;
+  // ↑ 複製はJS描画後の状態なので、要素自身のインラインstyleで visibility を指定しているものは
+  //   本家でもその状態(例: Yahooの選択検索ポップアップ #yjSearchPop は visibility:hidden)。
+  //   強制表示するとロゴ上に「Yahoo!検索」の帯が出てしまうため対象外にする。
   const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
   // タップ(click)は「サイトをコピー」導入前の通常のリンクカードと全く同じ
   // window.location.href への単純な遷移。スクロールでの自動遷移も同じgo()

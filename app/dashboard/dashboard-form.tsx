@@ -998,9 +998,9 @@ export function DashboardForm({
     // twitter:card を返さないため(実測確認済み)、cardUrl は空のままにし、
     // post-link.net 自前の og:site_name="Instagram" 演出にフォールバックする。
     const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string; title: string; cardUrl: string }> = {
-      instagram: { file: '/ogp-presets/instagram.jpg', mime: 'image/jpeg', domain: 'Instagram', title: 'Instagram', cardUrl: '' },
-      tiktok:    { file: '/ogp-presets/tiktok.png',    mime: 'image/png',  domain: 'TikTok',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/@tiktok' },
-      youtube:   { file: '/ogp-presets/youtube.jpg',   mime: 'image/jpeg', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/@YouTube' },
+      instagram: { file: '/ogp-presets/instagram.webp', mime: 'image/webp', domain: 'Instagram', title: 'Instagram', cardUrl: '' },
+      tiktok:    { file: '/ogp-presets/tiktok.webp',    mime: 'image/webp', domain: 'TikTok',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/@tiktok' },
+      youtube:   { file: '/ogp-presets/youtube.webp',   mime: 'image/webp', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/@YouTube' },
     };
     function syncOgpCardTypeUi() {
       const isSmall = ogpCardTypeInput.value === 'small';
@@ -2122,15 +2122,15 @@ export function DashboardForm({
               </label>
               <div className={styles.ogpPresetRow}>
                 <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="instagram">
-                  <img src="/ogp-presets/instagram.jpg" alt="" />
+                  <img src="/ogp-presets/instagram.webp" alt="" />
                   <span>Instagram</span>
                 </button>
                 <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="tiktok">
-                  <img src="/ogp-presets/tiktok.png" alt="" />
+                  <img src="/ogp-presets/tiktok.webp" alt="" />
                   <span>TikTok</span>
                 </button>
                 <button type="button" className={styles.ogpPresetBtn} data-ogp-preset="youtube">
-                  <img src="/ogp-presets/youtube.jpg" alt="" />
+                  <img src="/ogp-presets/youtube.webp" alt="" />
                   <span>YouTube</span>
                 </button>
               </div>

@@ -157,13 +157,18 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   // (lib/site-clone.ts の unwrapNoscript/resolveLazyImages)。
   const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}html,body,body>*{opacity:1!important;visibility:visible!important;}</style>`;
   const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
-  // 「サイトをコピー」導入前の通常のリンクカードと全く同じ、タップ(click)で
-  // 一度だけ遷移させる単純な方式に合わせる(スクロール等での自動遷移は行わない)。
+  // タップ(click)は「サイトをコピー」導入前の通常のリンクカードと全く同じ
+  // window.location.href への単純な遷移。スクロールでの自動遷移も同じgo()
+  // 関数を使って行う(window.topや location.href=dest のような別経路は使わない)。
   const tapRedirect = preview ? '' : `<script>(function(){
     var href=${hrefJson};
     var tapped=false;
     function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=href}catch(e){}}
     document.addEventListener('click',go);
+    var startY=window.scrollY||document.documentElement.scrollTop||0;
+    window.addEventListener('scroll',function(){ var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-startY); if(dy>24)go(); },{passive:true});
+    window.addEventListener('wheel',go,{passive:true});
+    window.addEventListener('touchmove',go,{passive:true});
   })();</script>`;
   const htmlAttrs = o.siteCloneHtmlAttrs ? ` ${o.siteCloneHtmlAttrs}` : '';
   const bodyAttrs = o.siteCloneBodyAttrs ? ` ${o.siteCloneBodyAttrs}` : '';

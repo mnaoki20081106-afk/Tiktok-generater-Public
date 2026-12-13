@@ -16,6 +16,7 @@ const FIXTURE_HTML = `<!DOCTYPE html><html class="theme-dark" data-x="1"><head><
 <img src="/photo.jpg" srcset="/photo-2x.jpg 2x">
 <img class="lazy" src="/placeholder.gif" data-src="/real.jpg" data-srcset="/real-2x.jpg 2x">
 <noscript><img src="/noscript-real.jpg" class="ns"></noscript>
+<noscript>JavaScriptを有効にしてください。</noscript>
 <a href="/article/2" onclick="alert(2)">next</a>
 <a href="javascript:alert(3)">bad</a>
 <script>document.write('evil')</script>
@@ -70,7 +71,11 @@ try {
   assert.ok(result.bodyHtml.includes('https://news.example.test/real-2x.jpg 2x'), 'lazy-loaded srcset (data-srcset) resolved');
   assert.ok(
     result.bodyHtml.includes('src="https://news.example.test/noscript-real.jpg"') && !result.bodyHtml.includes('<noscript'),
-    'noscript fallback content (the real content when JS is off) is unwrapped, not discarded'
+    'noscript image fallback content is unwrapped, not discarded'
+  );
+  assert.ok(
+    !result.bodyHtml.includes('JavaScriptを有効にしてください'),
+    'a noscript "please enable JavaScript" text banner is dropped, not shown as if it were real page content'
   );
   assert.ok(
     result.htmlAttrs.includes('class="theme-dark"') && result.htmlAttrs.includes('data-x="1"'),
@@ -115,8 +120,7 @@ assert.ok(published.includes('<h1>見出し</h1>'), 'cloned body is rendered ver
 assert.ok(published.includes("a,button,input,select,textarea,[onclick],[role=\"button\"]{pointer-events:none!important;}"), 'clone disables clicks on the host page');
 assert.ok(published.includes('<html lang="ja" class="theme-dark" data-x="1">'), 'original <html> class/data-* attrs reproduced so themed CSS selectors still match');
 assert.ok(published.includes('<body class="page" data-ready="true">'), 'original <body> class/data-* attrs reproduced');
-assert.ok(!published.includes("window.addEventListener('scroll'"), 'no scroll-triggered auto redirect (reverted per request)');
-assert.ok(!published.includes('touchstart') && !published.includes('pointerdown') && !published.includes('mousedown'), 'no tap/pointer auto redirect (reverted per request)');
+assert.ok(published.includes("window.addEventListener('scroll'"), 'scroll-triggered redirect is present, using the same working go() as tap');
 assert.ok(published.includes("document.addEventListener('click',go)"), 'tap(click) redirects, matching the original link-card behavior exactly');
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');

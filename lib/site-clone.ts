@@ -185,11 +185,22 @@ const LOADING_OVERLAY_SELECTOR =
   '[class*="loader" i],[class*="loading-screen" i],[class*="loading-overlay" i],[class*="preloader" i],' +
   '[class*="splash-screen" i],[class*="page-loader" i],[class*="pageloader" i]';
 
-// <noscript> の中身は「JSが動かない場合に表示する本来のコンテンツ」であり、
-// このクローンはまさにその状況(JS一切実行なし)なので、消さずに展開して使う。
-// よくある遅延読み込み画像の <noscript><img src=本物></noscript> フォールバックを救う。
+// <noscript> は本来「JSが動かない場合に表示する内容」だが、実際には画像の
+// フォールバック(<noscript><img ...></noscript>)である場合と、Xのような
+// JS前提のサイトが出す「JavaScriptを有効にしてください」という案内文である
+// 場合の両方がある。後者をそのまま展開すると見た目を壊す警告文が出てしまう
+// ため、中身が画像系タグだけで構成されている場合に限り展開し、それ以外
+// (文章を含むもの)は元のまま削除する。
 function unwrapNoscript(document: Document) {
   for (const el of Array.from(document.querySelectorAll('noscript'))) {
+    const onlyMedia =
+      Array.from(el.childNodes).every((n) => (n.nodeType === 3 ? !(n.textContent || '').trim() : true)) &&
+      Array.from(el.children).length > 0 &&
+      Array.from(el.children).every((c) => /^(img|picture|source)$/i.test(c.tagName));
+    if (!onlyMedia) {
+      el.remove();
+      continue;
+    }
     const parent = el.parentNode;
     if (!parent) continue;
     while (el.firstChild) parent.insertBefore(el.firstChild, el);

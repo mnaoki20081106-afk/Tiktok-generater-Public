@@ -120,7 +120,12 @@ try {
   // share-domain は自分の配信ドメイン(gofile.gift)で、gofile.io を偽装していない。カードは
   // site_name/title/画像/説明で「Gofile」ブランドに見せつつ、ドメインは配信元のまま。
   assert.ok(html.includes('property="og:url" content="https://example.test/myslug">'), 'og:url is our own page (serving domain), matching the reference which uses its own domain (not a faked gofile.io)');
-  assert.ok(html.includes('<link rel="icon" href="/gofile-share.png">'), 'favicon is the fixed Gofile share image (matching the reference)');
+  // 本家の実公開ページ(gs/<id>)の<head>に合わせる: 独自の share-image favicon は付けない
+  // (本家公開ページに favicon <link> は無い)、referrer meta も無い、lang=ja。
+  // ※ gofile実アセットのfavicon(mirror経由)はライブ再現のため別途入る。
+  assert.ok(!html.includes('href="/gofile-share.png"'), 'no self-added share-image favicon (the reference public page has none)');
+  assert.ok(!html.includes('name="referrer"'), 'no referrer meta (matching the reference public page)');
+  assert.ok(html.includes('<html lang="ja"'), 'lang=ja (matching the reference public page)');
   assert.ok(html.includes('name="twitter:image:alt" content="Gofile"'), 'twitter:image:alt = Gofile');
   assert.ok(html.includes('name="color-scheme" content="dark"') && html.includes('name="theme-color" content="#111827"'), 'color-scheme/theme-color match the reference');
   assert.ok(html.includes('name="robots" content="noindex">') && !html.includes('noindex, nofollow'), 'robots noindex (matching reference, no nofollow)');

@@ -33,18 +33,17 @@ function wrapDocument(title: string, description: string, ogImage: string, canon
   // gofile.io を偽装していない。カードは site_name/title/画像/説明で「Gofile」ブランドに
   // 見せつつ、ドメインは配信元のまま。別ドメイン(gofile.io)へ302で飛ばすクロスドメインの
   // クローキングは本家もやっておらず、過去にXのスパム判定を食らった原因なので行わない。
-  // favicon も本家と同じく固定の Gofile 共有画像にする。
+  // 本家の実公開ページ(gs/<id>)の<head>と1行単位で一致させる: lang=ja, favicon無し,
+  // referrer meta無し, og:url/canonical=自前ページ, 画像/サイト名/説明は「Gofile」ブランド。
   const metaTitle = title ? `${title} - Gofile` : 'Gofile';
   const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
   const ogUrl = canonicalUrl;
-  return `<!DOCTYPE html><html lang="en" class="h-full"><head><meta charset="UTF-8">
+  return `<!DOCTYPE html><html lang="ja" class="h-full"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#111827">
 <meta name="robots" content="noindex">
-<link rel="icon" href="/gofile-share.png">
 <title>${escapeHtml(metaTitle)}</title>
 <meta name="description" content="${escapeHtml(description)}">
-<meta name="referrer" content="no-referrer">
 ${canonical}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Gofile">
 <meta property="og:title" content="${escapeHtml(metaTitle)}"><meta property="og:description" content="${escapeHtml(description)}">

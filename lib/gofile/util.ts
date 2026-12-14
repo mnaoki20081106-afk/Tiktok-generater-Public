@@ -2,6 +2,35 @@
 // 「ファイル共有風」モードが本家gofile.ioのマークアップ/CSSをそのまま使って
 // 見た目を再現するための共通ユーティリティ(lib/gofile/templates.ts, layout.ts で使用)。
 
+/**
+ * HTML文字列から OGP / Twitter メタ(image/title/description)を抜き出す。
+ * gofile.io のトップページから本物のOGPを取得して流用するために使う。
+ * property / name のどちらの属性順でも拾えるようにする。
+ */
+export function extractOpenGraph(html: string, baseUrl?: string): { image?: string; title?: string; description?: string } {
+  const pick = (keys: string[]): string | undefined => {
+    for (const key of keys) {
+      const k = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      // content が property/name より前でも後でも拾う
+      const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]*\\scontent=["']([^"']+)["']`, 'i');
+      const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${k}["']`, 'i');
+      const m = html.match(re1) || html.match(re2);
+      if (m && m[1]) return m[1].trim();
+    }
+    return undefined;
+  };
+
+  let image = pick(['og:image', 'twitter:image', 'twitter:image:src']);
+  if (image && baseUrl) {
+    try { image = new URL(image, baseUrl).toString(); } catch { /* 相対解決できなければそのまま */ }
+  }
+  return {
+    image,
+    title: pick(['og:title', 'twitter:title']),
+    description: pick(['og:description', 'twitter:description', 'description']),
+  };
+}
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replaceAll('&', '&amp;')

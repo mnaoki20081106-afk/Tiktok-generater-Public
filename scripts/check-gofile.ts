@@ -1,6 +1,30 @@
 import assert from 'node:assert/strict';
 import { getContents, listFiles, extractGofileCode, GofileError } from '../lib/gofile/client.ts';
 import { renderGofileLiveHtml } from '../lib/gofile/render.ts';
+import { extractOpenGraph } from '../lib/gofile/util.ts';
+
+// --- extractOpenGraph: gofileトップのOGPを取得フローで流用するためのメタ抽出 ---
+{
+  const head =
+    '<meta property="og:image" content="https://gofile.io/assets/img/logo-small-og.png" />' +
+    '<meta property="og:title" content="Gofile" />' +
+    '<meta name="description" content="Secure, fast and free" />';
+  const og = extractOpenGraph(head, 'https://gofile.io/');
+  assert.equal(og.image, 'https://gofile.io/assets/img/logo-small-og.png', 'og:image extracted');
+  assert.equal(og.title, 'Gofile', 'og:title extracted');
+  assert.equal(og.description, 'Secure, fast and free', 'description extracted');
+  // content が property より前でも拾える
+  const reversed = '<meta content="https://ex.test/a.png" property="og:image">';
+  assert.equal(extractOpenGraph(reversed).image, 'https://ex.test/a.png', 'content-before-property order handled');
+  // 相対URLはbaseで絶対化する
+  assert.equal(
+    extractOpenGraph('<meta property="og:image" content="/img/x.png">', 'https://gofile.io/').image,
+    'https://gofile.io/img/x.png',
+    'relative og:image resolved against base',
+  );
+  // メタが無ければundefined
+  assert.equal(extractOpenGraph('<html></html>').image, undefined, 'no og:image -> undefined');
+}
 
 // --- extractGofileCode: URL/コードどちらでも受け付ける ---
 assert.equal(extractGofileCode('https://gofile.io/d/AbC123'), 'AbC123', 'gofile.io share URL -> code');

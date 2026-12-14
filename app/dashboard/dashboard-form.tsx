@@ -981,11 +981,20 @@ export function DashboardForm({
           setStatusMsg({ text: 'Gofileの内容を確認中...' });
           try {
             const response = await fetch('/api/gofile-fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: target }) });
-            const data = await response.json().catch(() => null) as { code?: string; title?: string; itemCount?: number; error?: string } | null;
+            const data = await response.json().catch(() => null) as { code?: string; title?: string; itemCount?: number; ogImage?: string | null; error?: string } | null;
             if (!response.ok || !data?.code) throw new Error(data?.error || '取得できませんでした。');
             options.gofileCode = data.code;
             options.gofileTitle = data.title || data.code;
             options.gofileItemCount = data.itemCount ?? 0;
+            // gofile.io トップページの本物のOGP画像を取得できたら、このサイトのOGP画像として上書き保存する。
+            // (保存後の公開ページのSNSカード画像になる。未取得時はサーバ側の既定 /gofile-share.png にフォールバック)
+            if (data.ogImage) {
+              state.ogp = { kind: 'existing', url: data.ogImage };
+              const span = ogpLabel.querySelector('span');
+              if (span) span.textContent = 'Gofileの画像を設定';
+              ogpLabel.classList.add(styles.selected);
+              runOgpCheck();
+            }
             // カード用URL(Xなどクローラだけに見せる302先)が未設定なら、実際に共有されている
             // (中身がどんなファイルか分からない)gofile.io/d/<code>ではなく、安全な
             // gofile.io のトップページをデフォルトにする。中身次第でアカウント凍結等の

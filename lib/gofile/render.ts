@@ -69,16 +69,21 @@ export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<st
     return errorPage(g.title, g.body, destHtml, input.destination);
   }
 
-  const ogImage = input.ogpImageUrl || '';
   const ogUrl = `${input.origin}/${input.slug}`;
+  // ユーザーがOGP画像を設定していなければ、gofile側のサムネイルをOGP画像として使う
+  // (gofileから取得)。相対URL(/api/gofile-thumb)はクローラ向けに絶対URL化する。
+  const absolute = (u: string) => (u && u.startsWith('/') ? `${input.origin}${u}` : u);
 
   if (data.type === 'file') {
     const f: GofileItem = { ...(data as unknown as GofileItem), thumbnail: rewriteThumb(data.thumbnail) };
     const body = fileViewTemplate(f, destHtml);
+    const ogImage = input.ogpImageUrl || absolute(f.thumbnail || '');
     return wrapDocument(data.name || input.title, `Download ${data.name} on Gofile.`, ogImage, ogUrl, body, destHtml, input.destination);
   }
 
   const items = listFiles(data).map((it) => ({ ...it, thumbnail: it.type === 'file' ? rewriteThumb(it.thumbnail) : it.thumbnail }));
   const body = managerTemplate(data, items, destHtml);
+  const firstThumb = items.find((it) => it.type === 'file' && it.thumbnail)?.thumbnail || '';
+  const ogImage = input.ogpImageUrl || absolute(firstThumb);
   return wrapDocument(data.name || input.title, 'Browse, upload, organize and share Gofile content.', ogImage, ogUrl, body, destHtml, input.destination);
 }

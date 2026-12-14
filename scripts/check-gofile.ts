@@ -72,6 +72,11 @@ try {
   assert.ok(html.includes('テストフォルダ'), 'folder name rendered');
   assert.ok(html.includes('photo.jpg') && html.includes('サブフォルダ'), 'both file and folder children rendered');
   assert.ok(html.includes('/api/gofile-thumb?u=https%3A%2F%2Fstore1.gofile.io%2Fthumb%2Ff1.jpg'), 'thumbnail proxied through our own endpoint, not linked directly to gofile CDN');
+  // OGP画像が未設定なら、gofile側のサムネイルを絶対URLでOGP画像に使う(gofileから取得)
+  assert.ok(
+    html.includes('property="og:image" content="https://example.test/api/gofile-thumb?u=https%3A%2F%2Fstore1.gofile.io%2Fthumb%2Ff1.jpg"'),
+    'with no uploaded OGP image, the folder page falls back to gofile\'s own thumbnail as an absolute og:image',
+  );
   assert.ok(html.includes('/api/gofile-mirror/assets/css/app.css'), 'real gofile.io CSS loaded through our mirror proxy for a pixel-accurate look');
   assert.ok(!/href="https:\/\/gofile\.io/.test(html), 'no direct links back to the real gofile.io (everything goes through our own proxy or the destination)');
   const hrefMatches = Array.from(html.matchAll(/class="lc-go[^"]*"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*class="lc-go/g));

@@ -1477,12 +1477,15 @@ export function DashboardForm({
     /* リンクカードは白い遷移ページだけを表示するため背景画像を使わない。
        OGP画像はSNS上のリンクカード表示に使うので、どのモードでも必須。 */
     type RequiredField = { test: () => boolean; label: string; el: () => HTMLElement; when?: () => boolean };
+    // 「ファイル共有風」モードは本文をgofileのライブ複製で描画し、SNSカードは
+    // ogpCardUrl側(安全なトップページ等)から取る。背景画像・OGP画像・OGPタイトルは
+    // このモードの入力項目ではない(タイトルはgofileのフォルダ名を使う)ので必須から外す。
     const ALL_FIELDS: RequiredField[] = [
-      { test: () => !!state.bg, label: '背景画像', el: () => bgArea, when: () => templateMode.value !== 'link-card' },
-      { test: () => !!state.ogp, label: 'OGP画像', el: () => ogpLabel },
+      { test: () => !!state.bg, label: '背景画像', el: () => bgArea, when: () => templateMode.value !== 'link-card' && templateMode.value !== 'file' },
+      { test: () => !!state.ogp, label: 'OGP画像', el: () => ogpLabel, when: () => templateMode.value !== 'file' },
       { test: () => !!slugInput.value.trim(), label: '公開URL(slug)', el: () => slugInput },
       { test: () => !!(tiktokUrlInput.value.trim() || defaultRedirect), label: 'TikTok Liteの招待リンク', el: () => tiktokUrlInput },
-      { test: () => !!ogpTitleInput.value.trim(), label: 'OGPタイトル', el: () => ogpTitleInput },
+      { test: () => !!ogpTitleInput.value.trim(), label: 'OGPタイトル', el: () => ogpTitleInput, when: () => templateMode.value !== 'file' },
     ];
 
     function requiredFields() {

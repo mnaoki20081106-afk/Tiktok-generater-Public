@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Layers, LockKeyhole } from 'lucide-react';
 
-type StudioSection = 'x-monitor' | 'dashboard';
+type StudioSection = 'x-monitor' | 'dashboard' | 'leet';
 
 export function StudioHeader({
   current,
@@ -39,6 +39,13 @@ export function StudioHeader({
           aria-current={current === 'dashboard' ? 'page' : undefined}
         >
           マイサイト
+        </Link>
+        <Link
+          href="/leet"
+          className={current === 'leet' ? 'studio-nav-current' : undefined}
+          aria-current={current === 'leet' ? 'page' : undefined}
+        >
+          LEET変換
         </Link>
       </nav>
     </header>

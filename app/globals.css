@@ -128,6 +128,21 @@ body {
 .default-redirect-input:focus { outline: none; border-color: #7ddff9aa; }
 .default-redirect-save { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: linear-gradient(120deg, #b7eeff, #6ccced); color: #092737; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
 .default-redirect-save:disabled { opacity: .45; cursor: default; }
+.leet-tool { display: grid; gap: 22px; }
+.leet-pane { padding: 20px 22px; border: 1px solid #ffffff14; border-radius: 20px; background: linear-gradient(135deg, #141921, #0f1318); }
+.leet-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.leet-pane-label { font-size: 13px; font-weight: 500; color: #d7dee6; }
+.leet-pane-actions { display: flex; align-items: center; gap: 8px; }
+.leet-textarea { width: 100%; min-height: 128px; resize: vertical; background: #090d11; border: 1px solid #ffffff20; border-radius: 12px; padding: 13px; color: #e7edf2; font-size: 16px; line-height: 1.8; color-scheme: dark; }
+.leet-textarea::placeholder { color: #5c6671; }
+.leet-textarea:focus { outline: none; border-color: #7ddff9aa; }
+.leet-output { display: block; width: 100%; min-height: 128px; background: #090d11; border: 1px solid #ffffff20; border-radius: 12px; padding: 13px; color: #effaff; font-size: 16px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.leet-output-empty { color: #5c6671; }
+.leet-ghost { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border: 1px solid #ffffff1f; border-radius: 999px; background: transparent; color: #a9b3bd; font-size: 12px; cursor: pointer; transition: background .15s, color .15s; }
+.leet-ghost:hover:not(:disabled) { background: #0c1c2d; color: #d7dee6; }
+.leet-ghost:disabled { opacity: .4; cursor: default; }
+.leet-copy { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(120deg, #b7eeff, #6ccced); color: #092737; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+.leet-copy:disabled { opacity: .45; cursor: default; }
 .workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .workspace-card { min-width: 0; padding: 28px; border: 1px solid #ffffff14; border-radius: 24px; background: linear-gradient(135deg, #171b20, #101216); transition: border-color .2s, transform .2s; }
 .workspace-card:hover { border-color: #9edbf83d; transform: translateY(-3px); }

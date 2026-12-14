@@ -534,3 +534,50 @@ body {
   .xmon-payment-methods { grid-template-columns: 1fr; }
   .xmon-subscription-expiry { justify-content: center; }
 }
+
+/* ===== Gofile TOP20(本家 gofil-maker の伸び率ランキング輸入版) ===== */
+.gftop { display: grid; gap: 14px; margin-top: 10px; }
+.gftop[hidden] { display: none; }
+.gftop-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gftop-tools { display: flex; gap: 8px; align-items: center; }
+.gftop-error { padding: 10px 12px; border-radius: 8px; background: #fff2ef; border: 1px solid #f3b9b1; color: #a6433b; font-size: 12px; }
+.gftop-count { display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 14px; border: 1px solid #e5e8ee; border-radius: 999px; background: #fafbfc; color: #8a939f; font-size: 12px; }
+.gftop-count strong { font-size: 20px; line-height: 1; color: #626b79; font-variant-numeric: tabular-nums; }
+.gftop-count.has-new { border-color: #f3b9b1; background: #fff2ef; color: #a6433b; }
+.gftop-count.has-new strong { color: #d8402f; }
+.gftop-filter[aria-pressed="true"] { background: #e85243; border-color: #e85243; color: #fff; }
+.gftop-status { margin: 0; font-size: 11px; line-height: 1.8; color: #8a939f; }
+.gftop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gftop-row { display: grid; grid-template-columns: 64px minmax(0,1fr); gap: 14px; align-items: center; padding: 13px 16px; border: 1px solid #e5e8ee; border-left: 4px solid #e5e8ee; border-radius: 10px; background: #fff; }
+.gftop-row.is-new { border-color: #f3b9b1; border-left-color: #e85243; background: #fff7f5; }
+.gftop-row.is-returned { border-left-color: #d79a2b; }
+.gftop-rank { display: grid; justify-items: center; gap: 4px; }
+.gftop-rank strong { font-size: 24px; line-height: 1; font-weight: 700; color: #20232a; font-variant-numeric: tabular-nums; }
+.gftop-move { font-size: 10px; font-weight: 700; color: #a0a8b5; font-variant-numeric: tabular-nums; }
+.gftop-move.is-up { color: #2f8f5b; }
+.gftop-move.is-down { color: #8a939f; }
+.gftop-move.is-new { color: #fff; background: #e85243; border-radius: 4px; padding: 2px 6px; letter-spacing: .04em; }
+.gftop-move.is-in { color: #b67614; }
+.gftop-main { display: grid; gap: 7px; min-width: 0; }
+.gftop-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gftop-name { font-size: 13px; font-weight: 700; color: #20232a; overflow-wrap: anywhere; }
+.gftop-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.gftop-badge.is-new { background: #e85243; color: #fff; }
+.gftop-badge.is-returned { background: #fdf3df; color: #93600f; border: 1px solid #f0d9a8; }
+.gftop-when { font-size: 11px; color: #a6433b; font-weight: 600; }
+.gftop-row.is-returned .gftop-when { color: #93600f; }
+.gftop-urlline { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.gftop-url { font-size: 12px; font-weight: 600; color: #3b6d9c; text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
+.gftop-url:hover { text-decoration: underline; }
+.gftop-pick { flex: none; }
+.gftop-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.gftop-meta > div { display: flex; align-items: baseline; gap: 6px; }
+.gftop-meta dt { font-size: 10px; color: #a0a8b5; }
+.gftop-meta dd { margin: 0; font-size: 12px; color: #52596a; font-variant-numeric: tabular-nums; }
+.gftop-meta .is-warn dd { color: #a6433b; font-weight: 600; }
+.gftop-empty { padding: 36px 16px; text-align: center; color: #9da6b4; font-size: 12px; border: 1px dashed #e5e8ee; border-radius: 10px; }
+.gftop-note { margin: 0; font-size: 11px; line-height: 1.8; color: #8a939f; }
+@media (max-width: 640px) {
+  .gftop-row { grid-template-columns: 48px minmax(0,1fr); gap: 10px; padding: 12px; }
+  .gftop-rank strong { font-size: 20px; }
+}

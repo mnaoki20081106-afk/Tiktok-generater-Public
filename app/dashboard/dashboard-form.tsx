@@ -1015,50 +1015,180 @@ export function DashboardForm({
         });
         gfActions.append(gfFetchBtn);
 
-        // ===== Gofile TOP20(本家 gofil-maker の伸び率ランキングの輸入版) =====
-        // 「取得する」の横に置く。アクセスの伸び順の上位20件から選んで、そのまま取得フローに流す。
-        const gfTop20Btn = document.createElement('button'); gfTop20Btn.type = 'button'; gfTop20Btn.className = styles.fileBtn;
-        gfTop20Btn.textContent = 'TOP20から選ぶ';
-        const gfTop20Panel = document.createElement('div'); gfTop20Panel.className = styles.youtubeAutoPanel; gfTop20Panel.hidden = true; gfTop20Panel.style.marginTop = '8px';
-        let top20Loaded = false;
-        gfTop20Btn.addEventListener('click', async () => {
-          gfTop20Panel.hidden = !gfTop20Panel.hidden;
-          if (gfTop20Panel.hidden || top20Loaded) return;
-          gfTop20Panel.textContent = '読み込み中...';
-          try {
-            const res = await fetch('/api/gofile-top20');
-            const data = await res.json().catch(() => null) as {
-              items?: Array<{ rank: number; code: string; title: string; score: number; itemCount: number; usageCount: number; isNew: boolean }>;
-              newCount?: number; error?: string;
-            } | null;
-            if (!res.ok || !data?.items) throw new Error(data?.error || '取得に失敗しました。');
-            top20Loaded = true;
-            gfTop20Panel.textContent = '';
-            const head = document.createElement('p'); head.className = styles.hint;
-            head.textContent = `アクセスの伸び順TOP20。初めて入ったものは「初登場」。${data.newCount ? `(初登場 ${data.newCount}件)` : ''}`;
-            gfTop20Panel.append(head);
-            if (data.items.length === 0) {
-              const empty = document.createElement('p'); empty.className = styles.hint; empty.textContent = 'ランキングが空です。';
-              gfTop20Panel.append(empty);
-              return;
-            }
-            for (const it of data.items) {
-              const row = document.createElement('div'); row.className = styles.youtubeAutoActions;
-              row.style.justifyContent = 'space-between'; row.style.alignItems = 'center'; row.style.gap = '8px';
-              const label = document.createElement('span'); label.className = styles.hint; label.style.flex = '1';
-              label.textContent = `${it.rank}. ${it.title}${it.isNew ? ' 🔰初登場' : ''} ・スコア${it.score} ・${it.itemCount}件`;
-              const pick = document.createElement('button'); pick.type = 'button'; pick.className = styles.fileBtn; pick.textContent = 'これにする';
-              pick.addEventListener('click', () => { gfUrlInput.value = it.code; gfTop20Panel.hidden = true; gfFetchBtn.click(); });
-              row.append(label, pick);
-              gfTop20Panel.append(row);
-            }
-          } catch (e) {
-            gfTop20Panel.textContent = '';
-            const err = document.createElement('p'); err.className = styles.hint; err.style.color = '#ff8a8a';
-            err.textContent = 'TOP20の取得に失敗しました: ' + (e instanceof Error ? e.message : '不明');
-            gfTop20Panel.append(err);
+        // ===== Gofile TOP20(本家 gofil-maker の「Gofileリサーチ 伸び率ランキング上位20件」の輸入版) =====
+        // 「取得する」の横のボタンで開閉。順位の上下(▲▼/IN)・最高順位・再登場・初登場、
+        // スコア/投稿者/ファイル/中身の確認まで本家どおり再現する。開いている間は60秒ごとに自動更新し、
+        // 順位の上下は前回取得分との比較で出す(本家も画面を開いている間だけ記録が進む方式)。
+        // 各行の「これにする」で gfUrlInput へコードを入れ、既存の取得+OGP上書きフローに流す。
+        type T20Item = { rank: number; code: string; url: string; title: string; score: number; spread: number; files: number; isNew: boolean; firstSeen: number; checkedAt: number; status: string; stale: boolean };
+        type T20Data = { now: number; fetchedAt: number; apiUpdatedAt: number | null; trackingSince: number | null; newCount: number; items: T20Item[]; error?: string };
+
+        const node = (tag: string, className?: string, text?: string): HTMLElement => {
+          const el = document.createElement(tag);
+          if (className) el.className = className;
+          if (text !== undefined) el.textContent = text;
+          return el;
+        };
+        const num = (v: number) => Number(v || 0).toLocaleString('ja-JP');
+        const pad = (v: number) => String(v).padStart(2, '0');
+        const clk = (s: number) => { const d = new Date(s * 1000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+        const dayStr = (s: number) => { const d = new Date(s * 1000); return (d.getMonth() + 1) + '/' + d.getDate(); };
+        const stamp = (s: number, now: number) => (dayStr(s) === dayStr(now) ? '' : dayStr(s) + ' ') + clk(s);
+        const ago = (s: number, now: number) => {
+          const diff = Math.max(0, now - s);
+          if (diff < 90) return 'たった今';
+          if (diff < 3600) return Math.round(diff / 60) + '分前';
+          if (diff < 86400) return Math.floor(diff / 3600) + '時間前';
+          return Math.floor(diff / 86400) + '日前';
+        };
+
+        const t20 = {
+          data: null as T20Data | null,
+          loading: false,
+          filter: false,
+          timer: 0,
+          open: false,
+          prevRank: new Map<string, number>(),
+          bestRank: new Map<string, number>(),
+          everSeen: new Set<string>(),
+          compareAt: null as number | null,
+          returnedAt: new Map<string, number>(),
+        };
+
+        const gfTop20Btn = node('button', styles.fileBtn) as HTMLButtonElement; gfTop20Btn.type = 'button'; gfTop20Btn.textContent = 'TOP20から選ぶ';
+        const gfTop20View = node('div', 'gftop'); gfTop20View.hidden = true;
+        const gfErr = node('div', 'gftop-error'); gfErr.setAttribute('role', 'alert'); gfErr.hidden = true;
+        const gfSummary = node('div', 'gftop-summary');
+        const gfOnlyNew = node('button', styles.fileBtn + ' gftop-filter') as HTMLButtonElement; gfOnlyNew.type = 'button'; gfOnlyNew.setAttribute('aria-pressed', 'false');
+        const gfRefresh = node('button', styles.fileBtn) as HTMLButtonElement; gfRefresh.type = 'button'; gfRefresh.textContent = '更新';
+        const gfStatusLine = node('p', 'gftop-status'); gfStatusLine.setAttribute('aria-live', 'polite');
+        const gfList = node('ol', 'gftop-list');
+        const gfNote = node('p', 'gftop-note');
+        const gfTools = node('div', 'gftop-tools'); gfTools.append(gfOnlyNew, gfRefresh);
+        const gfHead = node('div', 'gftop-head'); gfHead.append(gfSummary, gfTools);
+        gfTop20View.append(gfErr, gfHead, gfStatusLine, gfList, gfNote);
+
+        function movement(item: T20Item, prev: number | null): HTMLElement {
+          if (item.isNew) return node('span', 'gftop-move is-new', 'NEW');
+          if (prev === null) return node('span', 'gftop-move is-in', 'IN');
+          const delta = prev - item.rank;
+          if (delta > 0) return node('span', 'gftop-move is-up', '▲' + delta);
+          if (delta < 0) return node('span', 'gftop-move is-down', '▼' + (-delta));
+          return node('span', 'gftop-move', '―');
+        }
+
+        function makeRow(item: T20Item, now: number): HTMLElement {
+          const prev = t20.prevRank.has(item.code) ? t20.prevRank.get(item.code)! : null;
+          const returned = !item.isNew && prev === null && t20.everSeen.has(item.code);
+          const best = Math.min(t20.bestRank.has(item.code) ? t20.bestRank.get(item.code)! : item.rank, item.rank);
+
+          const line = node('li', 'gftop-row' + (item.isNew ? ' is-new' : returned ? ' is-returned' : ''));
+          const rankBox = node('div', 'gftop-rank');
+          rankBox.append(node('strong', '', String(item.rank)), movement(item, prev));
+
+          const main = node('div', 'gftop-main');
+          const title = node('div', 'gftop-title');
+          const name = node('span', 'gftop-name', item.title); title.append(name);
+          if (item.isNew) {
+            title.append(node('span', 'gftop-badge is-new', '初登場'), node('span', 'gftop-when', ago(item.firstSeen, now) + '（' + stamp(item.firstSeen, now) + '）'));
+          } else if (returned) {
+            const rat = t20.returnedAt.get(item.code) || now;
+            title.append(node('span', 'gftop-badge is-returned', '再登場'), node('span', 'gftop-when', ago(rat, now) + 'に戻りました'));
           }
-        });
+
+          const link = node('a', 'gftop-url', item.url) as HTMLAnchorElement; link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          const pick = node('button', styles.fileBtn + ' gftop-pick', 'これにする') as HTMLButtonElement; pick.type = 'button';
+          pick.addEventListener('click', () => { gfUrlInput.value = item.code; closeTop20(); gfFetchBtn.click(); });
+          const urlLine = node('div', 'gftop-urlline'); urlLine.append(link, pick);
+
+          const meta = node('dl', 'gftop-meta');
+          const pair = (label: string, value: string, warn?: boolean) => { const box = node('div', warn ? 'is-warn' : ''); box.append(node('dt', '', label), node('dd', '', value)); return box; };
+          const checkWarn = item.status !== 'ok' || item.stale;
+          meta.append(
+            pair('スコア', num(Math.round(item.score))),
+            pair('投稿者', num(item.spread) + '人'),
+            pair('ファイル', num(item.files) + '件'),
+            pair('中身の確認', item.checkedAt ? ago(item.checkedAt, now) : '未確認', checkWarn),
+            pair('最高順位', best + '位'),
+          );
+          if (checkWarn) meta.append(pair('状態', item.stale ? '確認が古い' : item.status || '不明', true));
+
+          main.append(title, urlLine, meta);
+          line.append(rankBox, main);
+          return line;
+        }
+
+        function drawTop20() {
+          const data = t20.data;
+          if (!data) return;
+          const now = data.now;
+          gfErr.hidden = !data.error;
+          gfErr.textContent = data.error ? data.error + '　下の一覧は ' + stamp(data.fetchedAt, now) + ' 時点のものです。' : '';
+
+          const count = node('div', 'gftop-count' + (data.newCount ? ' has-new' : ''));
+          count.append(node('span', '', '初登場（24時間以内）'), node('strong', '', String(data.newCount)), node('span', '', '件'));
+          gfSummary.replaceChildren(count);
+
+          gfOnlyNew.textContent = t20.filter ? 'すべて表示' : '初登場だけ表示';
+          gfOnlyNew.setAttribute('aria-pressed', String(t20.filter));
+          gfOnlyNew.disabled = !data.newCount && !t20.filter;
+
+          gfStatusLine.textContent = '取得 ' + stamp(data.fetchedAt, now) + '（' + ago(data.fetchedAt, now) + '）・ランキング更新 ' + (data.apiUpdatedAt ? stamp(data.apiUpdatedAt, now) : '—')
+            + '・順位の上下は ' + (t20.compareAt ? stamp(t20.compareAt, now) + ' との比較' : 'まだ比べる記録がありません') + '・開いている間は1分ごとに自動更新';
+
+          const shown = t20.filter ? data.items.filter(i => i.isNew) : data.items;
+          gfList.replaceChildren(...(shown.length ? shown.map(i => makeRow(i, now)) : [node('li', 'gftop-empty', t20.filter ? '24時間以内に初登場したリンクはありません。' : 'ランキングが空です。')]));
+
+          gfNote.textContent = (data.trackingSince ? '記録は ' + stamp(data.trackingSince, now) + ' から。' : '')
+            + 'NEW＝24時間以内に初めて入った／IN＝前回は圏外／▲▼＝前回取得からの順位変化。スコアは直近7日のアクセスの伸び。';
+
+          // 次回比較のため、今回の順位を記録として進める(本家と同じく開いている間だけ進む)。
+          const nextPrev = new Map<string, number>();
+          for (const i of data.items) {
+            nextPrev.set(i.code, i.rank);
+            const prevBest = t20.bestRank.has(i.code) ? t20.bestRank.get(i.code)! : i.rank;
+            t20.bestRank.set(i.code, Math.min(prevBest, i.rank));
+            // 再登場: 以前見たことがあり前回は圏外だったものが今回入った → 戻った時刻を控える
+            if (!i.isNew && !t20.prevRank.has(i.code) && t20.everSeen.has(i.code)) t20.returnedAt.set(i.code, data.fetchedAt);
+            t20.everSeen.add(i.code);
+          }
+          t20.prevRank = nextPrev;
+          t20.compareAt = data.fetchedAt;
+        }
+
+        async function loadTop20() {
+          if (t20.loading) return;
+          t20.loading = true; gfRefresh.disabled = true; gfRefresh.textContent = '更新中…';
+          try {
+            const res = await fetch('/api/gofile-top20', { cache: 'no-store', headers: { Accept: 'application/json' } });
+            const raw = await res.text().catch(() => '');
+            let result: T20Data | null = null;
+            try { result = JSON.parse(raw) as T20Data; } catch { result = null; }
+            if (!result) throw new Error('サーバーが一時的に混み合っていて応答を受け取れませんでした。少し待って「更新」してください。');
+            if (!res.ok || (result.error && !result.items)) throw new Error(result.error || 'TOP20を表示できませんでした。');
+            t20.data = result; drawTop20();
+          } catch (failure) {
+            gfErr.hidden = false;
+            gfErr.textContent = (failure instanceof Error ? failure.message : '取得に失敗しました。') + (t20.data ? '　下の一覧は前回取得したものです。' : '');
+            if (!t20.data) gfList.replaceChildren(node('li', 'gftop-empty', '表示できるデータがありません。'));
+          }
+          t20.loading = false; gfRefresh.disabled = false; gfRefresh.textContent = '更新';
+        }
+
+        function openTop20() {
+          if (t20.open) return;
+          t20.open = true; gfTop20View.hidden = false; gfTop20Btn.classList.add(styles.selected);
+          void loadTop20();
+          t20.timer = window.setInterval(() => { if (t20.open && document.visibilityState === 'visible') void loadTop20(); }, 60000);
+        }
+        function closeTop20() {
+          if (!t20.open) return;
+          t20.open = false; gfTop20View.hidden = true; gfTop20Btn.classList.remove(styles.selected);
+          if (t20.timer) { window.clearInterval(t20.timer); t20.timer = 0; }
+        }
+        gfTop20Btn.addEventListener('click', () => { t20.open ? closeTop20() : openTop20(); });
+        gfRefresh.addEventListener('click', () => { void loadTop20(); });
+        gfOnlyNew.addEventListener('click', () => { t20.filter = !t20.filter; drawTop20(); });
         gfActions.append(gfTop20Btn);
 
         if (hasGofile) {
@@ -1070,7 +1200,7 @@ export function DashboardForm({
           });
           gfActions.append(gfClearBtn);
         }
-        gfPanel.append(gfTitle, gfText, gfUrlWrap, gfActions, gfStatus, gfTop20Panel);
+        gfPanel.append(gfTitle, gfText, gfUrlWrap, gfActions, gfStatus, gfTop20View);
         modeFields.append(gfPanel);
         if (hasGofile) {
           const gfOkHint = document.createElement('p'); gfOkHint.className = styles.hint;

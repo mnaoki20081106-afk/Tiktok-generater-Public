@@ -9,11 +9,25 @@
 // 全画面の lc-tapall が拾うので、ここでは拾わなくてよい。scroll/wheel/touchend は
 // 慣性スクロールやデスクトップ・キーボード操作の保険として残す。
 // 遷移先はhttpsの招待リンクで、タッチ中のナビゲーションでも開ける。
-export function scrollRedirectScript(destination: string): string {
+//
+// options.armSelector を渡すと「即リダイレクト」をやめ、その要素(メディア領域の
+// 最上端)がビューポート上端を抜けるまではスクロールを自由にさせ、抜けてから初めて
+// スクロールで発火する。ファイル共有風(本家の中身を取得して見せる)モード向け。
+// 目印要素が見つからない場合は従来どおり即時発火にフォールバックし、ユーザーを
+// スクロールできないページに閉じ込めない。
+export function scrollRedirectScript(destination: string, options: { armSelector?: string } = {}): string {
+  const arm = options.armSelector ? JSON.stringify(options.armSelector) : 'null';
   return `<script>(function(){
     var done=false;
+    var ARM=${arm};
+    function armed(){
+      if(!ARM)return true;
+      var el=document.querySelector(ARM);
+      if(!el)return true;
+      return el.getBoundingClientRect().top<=0;
+    }
     function go(){
-      if(done)return;done=true;
+      if(done||!armed())return;done=true;
       var el=document.querySelector('a.lc-go');
       var href=(el&&el.getAttribute('href'))||${JSON.stringify(destination)};
       try{window.location.href=href}catch(e){}

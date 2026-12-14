@@ -124,6 +124,11 @@ try {
   // タップだけでなく、スクロール/スワイプ/フリックした瞬間にもリダイレクトする
   // (指の移動量 clientY で判定。ニュース風と同一ロジック / lib/scroll-redirect.ts)。
   assert.ok(html.includes("addEventListener('touchmove'") && html.includes('clientY') && html.includes("addEventListener('scroll'"), 'gofile live page also redirects on scroll/swipe/flick, not just tap');
+  // ただし即リダイレクトではなく、メディア領域(data-lc-arm)の最上端がビューポート上端を
+  // 抜けてからスクロールで発火する。本家から取得した中身をまず見せるため。
+  assert.ok(html.includes('data-lc-arm'), 'the media area carries the arm marker so the redirect waits until its top scrolls off');
+  assert.ok(html.includes('getBoundingClientRect') && html.includes('[data-lc-arm]'), 'scroll redirect is armed by the media area scrolling past the viewport top, not immediate');
+  assert.ok(/id="fm-list" data-lc-arm/.test(html), 'folder view: the file/thumbnail list is the arm anchor');
 
   // --- renderGofileLiveHtml: 単一ファイル共有(ファイル詳細表示) ---
   const fileHtml = await renderGofileLiveHtml({

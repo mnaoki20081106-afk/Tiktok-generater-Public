@@ -40,7 +40,7 @@ ${GOFILE_HEAD_ASSETS}
 </head><body class="h-full bg-surface-base font-sans text-slate-200 antialiased">
 ${pageHtml({ title, description, body: bodyInner, destHtml })}
 <a ${destHtml} class="lc-go lc-tapall" target="_top" rel="noreferrer noopener" aria-label="開く"></a>
-${scrollRedirectScript(destination)}
+${scrollRedirectScript(destination, { armSelector: '[data-lc-arm]' })}
 </body></html>`;
 }
 

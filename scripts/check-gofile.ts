@@ -116,6 +116,9 @@ try {
   assert.ok(html.includes('property="og:title" content="テストフォルダ - Gofile"'), 'og:title is "<name> - Gofile"');
   assert.ok(html.includes('name="twitter:title" content="テストフォルダ - Gofile"'), 'twitter:title is "<name> - Gofile"');
   assert.ok(html.includes('<link rel="canonical" href="https://example.test/myslug">'), 'canonical points at our own page');
+  // og:url は gofile.io の共有URL。SNSカードは og:url のホストを出所ドメインとして
+  // 表示するので、これで本家 gofile.gift / Gofile Maker と同じく「gofile.io」と出る。
+  assert.ok(html.includes('property="og:url" content="https://gofile.io/d/AbC123">'), 'og:url is the gofile.io share URL so the social card shows the gofile.io domain');
   assert.ok(html.includes('name="twitter:image:alt" content="Gofile"'), 'twitter:image:alt = Gofile');
   assert.ok(html.includes('name="color-scheme" content="dark"') && html.includes('name="theme-color" content="#111827"'), 'color-scheme/theme-color match the reference');
   assert.ok(html.includes('name="robots" content="noindex">') && !html.includes('noindex, nofollow'), 'robots noindex (matching reference, no nofollow)');

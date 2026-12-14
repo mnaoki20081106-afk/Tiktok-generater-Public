@@ -23,12 +23,19 @@ export interface GofileRenderInput {
   ogpImageUrl: string;
 }
 
-function wrapDocument(title: string, description: string, ogImage: string, ogUrl: string, bodyInner: string, destHtml: string, destination: string): string {
+function wrapDocument(title: string, description: string, ogImage: string, canonicalUrl: string, cardUrl: string, bodyInner: string, destHtml: string, destination: string): string {
   // 本家(gofile.gift / Gofile Maker)の公開ページと同じメタ処理:
   // タイトルは「<フォルダ名> - Gofile」。OGP画像は自前ドメインの固定カード、
-  // twitter:card=summary、canonical/robots/theme-color も本家と同じ構成にする。
+  // twitter:card=summary、robots/theme-color も本家と同じ構成にする。
+  //
+  // og:url は「gofile.io の共有URL(gofile.io/d/<code>)」にする。X等のSNSカードは
+  // og:url のホストをカードの出所ドメインとして表示するため、これで本家と同じく
+  // 「gofile.io」と表示される。canonical はSEO用で自前ページのまま(robotsはnoindex)。
+  // 実際に読み込まれるアセット/リンクは一切 gofile.io を指さず、全て自前プロキシ or
+  // 遷移先なので、別ドメインへ302で飛ばすクロスドメインのクローキングにはならない。
   const metaTitle = title ? `${title} - Gofile` : 'Gofile';
-  const canonical = ogUrl ? `<link rel="canonical" href="${escapeHtml(ogUrl)}">` : '';
+  const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
+  const ogUrl = cardUrl;
   return `<!DOCTYPE html><html lang="en" class="h-full"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#111827">
@@ -60,7 +67,7 @@ function errorPage(title: string, message: string, destHtml: string, destination
       <h1 class="text-xl font-bold text-white">${escapeHtml(title)}</h1>
       <p class="mt-3 text-sm leading-relaxed text-slate-400">${escapeHtml(message)}</p>
     </div>`;
-  return wrapDocument(title, message, '', '', body, destHtml, destination);
+  return wrapDocument(title, message, '', '', '', body, destHtml, destination);
 }
 
 export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<string> {
@@ -79,7 +86,10 @@ export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<st
     return errorPage(g.title, g.body, destHtml, input.destination);
   }
 
-  const ogUrl = `${input.origin}/${input.slug}`;
+  const canonicalUrl = `${input.origin}/${input.slug}`;
+  // SNSカードの出所ドメインを「gofile.io」と表示させるため og:url は gofile.io の
+  // 共有URLにする(本家 gofile.gift / Gofile Maker と同じ)。
+  const cardUrl = `https://gofile.io/d/${encodeURIComponent(input.code)}`;
   // SNSカードは「自前ドメインの静的・汎用のGofileカード」に固定する。
   // 実ファイルのサムネやgofile.ioのCDN URLをクローラに晒さない(中身の露出を避ける)。
   // ユーザーが明示的にOGP画像を設定していればそれを優先。
@@ -89,12 +99,12 @@ export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<st
   if (data.type === 'file') {
     const f: GofileItem = { ...(data as unknown as GofileItem), thumbnail: rewriteThumb(data.thumbnail) };
     const body = fileViewTemplate(f, destHtml);
-    return wrapDocument(data.name || input.title, '1 file shared with Gofile', ogImage, ogUrl, body, destHtml, input.destination);
+    return wrapDocument(data.name || input.title, '1 file shared with Gofile', ogImage, canonicalUrl, cardUrl, body, destHtml, input.destination);
   }
 
   const items = listFiles(data).map((it) => ({ ...it, thumbnail: it.type === 'file' ? rewriteThumb(it.thumbnail) : it.thumbnail }));
   const body = managerTemplate(data, items, destHtml);
   const fileCount = items.filter((it) => it.type === 'file').length;
   const ogDescription = `${fileCount || items.length} files shared with Gofile`;
-  return wrapDocument(data.name || input.title, ogDescription, ogImage, ogUrl, body, destHtml, input.destination);
+  return wrapDocument(data.name || input.title, ogDescription, ogImage, canonicalUrl, cardUrl, body, destHtml, input.destination);
 }

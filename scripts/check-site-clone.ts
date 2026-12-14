@@ -162,9 +162,8 @@ assert.ok(!renderAlternateViewerHtml(base, { preview: true }).includes('touch-ac
 assert.ok(published.includes('lite.tiktok.com%2Ft%2Ftest%2F') || published.includes('lite.tiktok.com/t/test/'), 'redirect destination points to tiktokUrl');
 assert.ok(published.includes('twitter:card'), 'OGP/twitter card meta still generated for the clone');
 assert.ok(!published.includes('window.top'), 'no window.top indirection (matches the original simple link-card redirect)');
-assert.ok(published.includes('html,body,body>*{opacity:1!important;}'), 'forces opacity so a JS-only fade-in/loading screen cannot hide the cloned content');
-assert.ok(published.includes('body>*:not([style*="visibility"]){visibility:visible!important;}'), 'forces visibility except for elements whose rendered inline style sets it (e.g. Yahoo #yjSearchPop stays hidden)');
-assert.ok(!/body>\*\{[^}]*visibility:visible/.test(published), 'no unconditional visibility override on body children');
+assert.ok(published.includes('html,body,body>*{opacity:1!important;}'), 'forces opacity so a stuck-mid-fade element cannot hide the cloned content');
+assert.ok(!published.includes('visibility:visible'), 'visibility is never force-overridden: a closed modal/menu/cookie-banner hidden via visibility:hidden must stay closed instead of covering the real content with a full-screen overlay');
 assert.ok(published.includes("getElementById('uamods-readmore')") && published.includes("s.position='fixed'") && published.includes("0px -5px 15px 20px #FFFFFF"), 'Yahoo readmore button is fixed to the bottom with the white fade shadow when its slot is below the viewport (emulates the original pickup.js viewCheck)');
 const previewHtml = renderAlternateViewerHtml(base, { preview: true });
 assert.ok(previewHtml.includes("getElementById('uamods-readmore')"), 'readmore emulation also runs in the editor preview');

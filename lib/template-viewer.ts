@@ -157,14 +157,17 @@ function renderSiteCloneViewerHtml(d: TemplateData, o: TemplateOptions, preview:
   const hrefJson = JSON.stringify(safeUrl(d.tiktokUrl) || '#').replace(/</g, '\\u003c');
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';
   const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
-  // 元サイトのJSは一切実行しないため、JSでフェードイン/ローディング画面を消す作りの
-  // サイトだと白い画面のまま覆われて見えなくなる。安全網として opacity/visibility を
-  // 強制し、よくあるローディング用オーバーレイの要素もあらかじめ除去している
-  // (lib/site-clone.ts の unwrapNoscript/resolveLazyImages)。
-  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}${preview ? '' : 'html,body{touch-action:none;}'}html,body,body>*{opacity:1!important;}html,body,body>*:not([style*="visibility"]){visibility:visible!important;}</style>`;
-  // ↑ 複製はJS描画後の状態なので、要素自身のインラインstyleで visibility を指定しているものは
-  //   本家でもその状態(例: Yahooの選択検索ポップアップ #yjSearchPop は visibility:hidden)。
-  //   強制表示するとロゴ上に「Yahoo!検索」の帯が出てしまうため対象外にする。
+  // 取得時にヘッドレスブラウザでJSを実行済みの状態を複製している(lib/site-clone.ts の
+  // renderWithBrowser)ため、JS描画後も残る「フェードインの途中で止まったまま」のような
+  // 取りこぼしだけを opacity で救済する。ただし visibility:hidden はモーダル/メニュー/
+  // クッキー同意バナー等「今は閉じている」オーバーレイを閉じたまま保つのにも広く
+  // 使われる(position:fixed;inset:0 の背景付きで画面全体を覆う実装が多い)。これを
+  // 一律 visible にすると、本来閉じているそれらのオーバーレイが全て開いた状態で
+  // 表示され、実コンテンツの上に白い画面が覆い被さって見える(Yahoo以外の多くの
+  // サイトで「白い画面しか出ない」原因)。そのため visibility の強制は行わない。
+  // 本物のローディング画面(JSで消すだけで出番がないもの)は lib/site-clone.ts の
+  // removeLoadingOverlays で個別に除去済み。
+  const guardCss = `<style>a,button,input,select,textarea,[onclick],[role="button"]{pointer-events:none!important;}html,body{overscroll-behavior:none;}${preview ? '' : 'html,body{touch-action:none;}'}html,body,body>*{opacity:1!important;}</style>`;
   const slugJson = JSON.stringify(d.slug).replace(/</g, '\\u003c');
   // スクロール/スワイプ/タップでの自動リダイレクト。ロジック本体は難読化済みで
   // lib/site-clone-redirect.generated.ts(元は scripts/redirect/redirect.source.js)。

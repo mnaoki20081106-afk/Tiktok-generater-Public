@@ -128,6 +128,13 @@ body {
 .default-redirect-input:focus { outline: none; border-color: #7ddff9aa; }
 .default-redirect-save { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: linear-gradient(120deg, #b7eeff, #6ccced); color: #092737; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
 .default-redirect-save:disabled { opacity: .45; cursor: default; }
+.leet-warning { margin: 0 0 22px; padding: 16px 18px; border: 1px solid #fb718540; border-radius: 16px; background: #3a151d55; }
+.leet-warning-head { display: flex; align-items: center; gap: 8px; color: #fecdd3; font-size: 13px; font-weight: 600; }
+.leet-warning-head svg { flex: 0 0 auto; color: #fda4af; }
+.leet-warning-list { margin: 10px 0 0; padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.leet-warning-list li { color: #f3c6cc; font-size: 12px; line-height: 1.85; padding-left: 16px; position: relative; }
+.leet-warning-list li::before { content: '•'; position: absolute; left: 2px; color: #fb7185; }
+.leet-warning-list strong { color: #ffe0e4; font-weight: 600; }
 .leet-tool { display: grid; gap: 22px; }
 .leet-pane { padding: 20px 22px; border: 1px solid #ffffff14; border-radius: 20px; background: linear-gradient(135deg, #141921, #0f1318); }
 .leet-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }

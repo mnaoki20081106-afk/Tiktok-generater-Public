@@ -978,6 +978,14 @@ export function DashboardForm({
             options.gofileCode = data.code;
             options.gofileTitle = data.title || data.code;
             options.gofileItemCount = data.itemCount ?? 0;
+            // カード用URL(Xなどクローラだけに見せる302先)が未設定なら、実際に共有されている
+            // (中身がどんなファイルか分からない)gofile.io/d/<code>ではなく、安全な
+            // gofile.io のトップページをデフォルトにする。中身次第でアカウント凍結等の
+            // リスクがある共有ページそのものをクローラに見せないため。
+            if (!ogpCardUrlInput.value.trim()) {
+              ogpCardUrlInput.value = 'https://gofile.io/';
+              syncOgpCardUrlUi();
+            }
             showGfNotice(null);
             saveState(); renderModeFields(); syncAlternatePreview();
             setStatusMsg({ text: `Gofileの内容を確認しました(${options.gofileTitle})`, type: 'ok' });
@@ -1191,9 +1199,9 @@ export function DashboardForm({
       saveState();
     });
     ogpCardDomainInput.addEventListener('input', () => { saveState(); });
-    // カード用 URL 欄は link-card モード専用。
+    // カード用 URL 欄は link-card / file(Gofile再現)モード専用。
     function syncOgpCardUrlUi() {
-      ogpCardUrlField.hidden = templateMode.value !== 'link-card';
+      ogpCardUrlField.hidden = !['link-card', 'file'].includes(templateMode.value);
     }
     ogpCardUrlInput.addEventListener('input', () => { saveState(); });
     // ===== 小さいカードのテンプレート (Instagram / TikTok / YouTube) =====
@@ -2332,7 +2340,7 @@ export function DashboardForm({
               </label>
               <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.tiktok.com/@tiktok" maxLength={800} />
               <div className={styles.hint}>
-                X / Facebook / Discord のクローラだけこの URL へ飛ばします。カードのタイトル・画像・ドメイン表示は全部そのページの OGP から取られる本物になります(例: tiktok.com/@tiktok を入れるとカードは TikTok 公式の見た目・ドメインになります)。人間は影響を受けず、常に設定した遷移先へ進みます。空欄なら post-link.net 自前の見た目(ブランド名のみ)になります。重要: 入れた URL が twitter:card を返さないとカードが出ません。Instagram は全ページでクローラをブロックするため使えません(空欄のままにしてください)。上のテンプレートを選ぶと自動で入ります。
+                X / Facebook / Discord のクローラだけこの URL へ飛ばします。カードのタイトル・画像・ドメイン表示は全部そのページの OGP から取られる本物になります(例: tiktok.com/@tiktok を入れるとカードは TikTok 公式の見た目・ドメインになります)。人間は影響を受けず、常に設定した遷移先へ進みます。空欄なら post-link.net 自前の見た目(ブランド名のみ)になります。重要: 入れた URL が twitter:card を返さないとカードが出ません。Instagram は全ページでクローラをブロックするため使えません(空欄のままにしてください)。上のテンプレートを選ぶと自動で入ります。Gofileを再現モードでは、実際に共有している中身(内容次第でSNS規約に触れる可能性がある)を直接クローラに見せないよう、取得時に安全な gofile.io のトップページを自動で入れています。変更する場合は twitter:card を返す安全なURL(ダウンローダーの説明ページ等)にしてください。
               </div>
             </div>
             <div className={styles.field} data-id="ogpImageField">

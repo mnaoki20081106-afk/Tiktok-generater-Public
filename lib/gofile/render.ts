@@ -24,17 +24,24 @@ export interface GofileRenderInput {
 }
 
 function wrapDocument(title: string, description: string, ogImage: string, ogUrl: string, bodyInner: string, destHtml: string, destination: string): string {
+  // 本家(gofile.gift / Gofile Maker)の公開ページと同じメタ処理:
+  // タイトルは「<フォルダ名> - Gofile」。OGP画像は自前ドメインの固定カード、
+  // twitter:card=summary、canonical/robots/theme-color も本家と同じ構成にする。
+  const metaTitle = title ? `${title} - Gofile` : 'Gofile';
+  const canonical = ogUrl ? `<link rel="canonical" href="${escapeHtml(ogUrl)}">` : '';
   return `<!DOCTYPE html><html lang="en" class="h-full"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHtml(title)}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#111827">
+<meta name="robots" content="noindex">
+<title>${escapeHtml(metaTitle)}</title>
 <meta name="description" content="${escapeHtml(description)}">
 <meta name="referrer" content="no-referrer">
+${canonical}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Gofile">
-<meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:title" content="${escapeHtml(metaTitle)}"><meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:url" content="${escapeHtml(ogUrl)}">
 <meta property="og:image" content="${escapeHtml(ogImage)}"><meta property="og:image:width" content="300"><meta property="og:image:height" content="300"><meta property="og:image:alt" content="Gofile">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(title)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(ogImage)}">
-<meta name="robots" content="noindex, nofollow">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(metaTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(ogImage)}"><meta name="twitter:image:alt" content="Gofile">
 ${GOFILE_HEAD_ASSETS}
 <style>a.lc-go{cursor:pointer}a.lc-tapall{position:fixed;inset:0;z-index:9000;display:block;background:transparent;}</style>
 </head><body class="h-full bg-surface-base font-sans text-slate-200 antialiased">

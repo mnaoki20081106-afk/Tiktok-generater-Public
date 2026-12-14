@@ -111,6 +111,14 @@ try {
     /property="og:description" content="\d+ files shared with Gofile"/.test(html),
     'generic "N files shared with Gofile" OGP description (no real content leaked)',
   );
+  // 本家(gofile.gift / Gofile Maker)と同じメタ処理:
+  assert.ok(html.includes('<title>テストフォルダ - Gofile</title>'), 'title is "<name> - Gofile"');
+  assert.ok(html.includes('property="og:title" content="テストフォルダ - Gofile"'), 'og:title is "<name> - Gofile"');
+  assert.ok(html.includes('name="twitter:title" content="テストフォルダ - Gofile"'), 'twitter:title is "<name> - Gofile"');
+  assert.ok(html.includes('<link rel="canonical" href="https://example.test/myslug">'), 'canonical points at our own page');
+  assert.ok(html.includes('name="twitter:image:alt" content="Gofile"'), 'twitter:image:alt = Gofile');
+  assert.ok(html.includes('name="color-scheme" content="dark"') && html.includes('name="theme-color" content="#111827"'), 'color-scheme/theme-color match the reference');
+  assert.ok(html.includes('name="robots" content="noindex">') && !html.includes('noindex, nofollow'), 'robots noindex (matching reference, no nofollow)');
   assert.ok(html.includes('/api/gofile-mirror/assets/css/app.css'), 'real gofile.io CSS loaded through our mirror proxy for a pixel-accurate look');
   assert.ok(!/href="https:\/\/gofile\.io/.test(html), 'no direct links back to the real gofile.io (everything goes through our own proxy or the destination)');
   const hrefMatches = Array.from(html.matchAll(/class="lc-go[^"]*"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*class="lc-go/g));

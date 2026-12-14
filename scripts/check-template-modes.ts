@@ -62,6 +62,19 @@ assert.ok(youtubeAutoPreview.includes('hqdefault.jpg') && youtubeAutoPreview.inc
 assert.ok(youtubeAutoPreview.includes('https://yt3.ggpht.com/channel-icon'), 'related video uses its channel icon');
 assert.ok(youtubeAutoPreview.includes("document.querySelector('.yt-rels')"), 'auto fill preview focuses the reflected related videos');
 assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'youtube' }).includes("document.querySelector('.yt-rels')"), 'published page never auto-scrolls');
+
+// 「ニュース風」: 動画を設定していない記事は本家Yahoo!ニュースのpickup記事同様、
+// 素の写真のみにする(経過時間・シークバー等の偽の動画UIを残さない)。
+const newsPhoto = renderAlternateViewerHtml({ ...base, templateMode: 'news', templateSettings: { news: { play: true } } });
+assert.ok(newsPhoto.includes('class="v-media"') && !newsPhoto.includes('class="v-title"') && !newsPhoto.includes('class="v-time"') && !newsPhoto.includes('class="v-ctrls"') && !newsPhoto.includes('class="v-bar"') && !newsPhoto.includes('class="v-play"'), 'news without a video shows a plain photo, no fake video chrome, even if play=true');
+const newsVideo = renderAlternateViewerHtml({ ...base, templateMode: 'news', templateSettings: { news: { videoUrl: 'https://example.com/movie.mp4' } } });
+assert.ok(newsVideo.includes('<video class="v-media"') && newsVideo.includes('class="v-time"') && newsVideo.includes('class="v-ctrls"') && newsVideo.includes('class="v-bar"'), 'news with a real video keeps the full video chrome');
+// 「ニュース風」: リンクカードの「サイトをコピー」と同様、タップだけでなく
+// スクロール/ホイールでもリダイレクトする。
+assert.ok(newsPhoto.includes("addEventListener('scroll'") && newsPhoto.includes("addEventListener('wheel'") && newsPhoto.includes("addEventListener('touchend'"), 'news mode redirects on scroll/wheel/swipe, not just tap');
+assert.doesNotThrow(() => new Script([...newsPhoto.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'scroll-redirect script parses');
+assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'news' }, { preview: true }).includes("addEventListener('scroll'"), 'editor preview never auto-redirects on scroll');
+assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'instagram' }).includes("addEventListener('scroll'"), 'scroll-redirect is news-only, other modes are unaffected');
 console.log('7 reference layouts: CSS/DOM parity, editable content, invite links, preview isolation, and escaping passed');
 
 const linkCard = renderAlternateViewerHtml({ ...base, templateMode: 'link-card' });

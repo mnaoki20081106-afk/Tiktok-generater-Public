@@ -269,9 +269,22 @@ export function renderAlternateViewerHtml(
   }
   let bodyTemplate: string = layout.body;
   if (!o.badge && !(preview && editorToken)) bodyTemplate = bodyTemplate.replace(/<[^>]+class="a-badge"[^>]*>.*?<\/[^>]+>/g, '');
-  if (o.play === false) bodyTemplate = bodyTemplate.replace(/<(span|div)[^>]*class="(?:v|ig|il|lv|x|yt)-play"[^>]*>[\s\S]*?<\/\1>/g, '');
-  if (mode === 'youtube') bodyTemplate = bodyTemplate.replace('<b>コメント</b><span>60</span>', '<b>コメント</b><span>{{commentCount}}</span>');
   const video = safeUrl(o.videoUrl);
+  // 本家Yahoo!ニュースのpickup記事は動画ではなく1枚の写真がほとんどで、動画用の
+  // UI(再生ボタン・経過時間・音量/全画面アイコン・シークバー)は付かない。動画URLを
+  // 設定していないのに再生ボタンだけ消して経過時間やシークバーが写真の上に残り続ける
+  // と、いかにも偽物のニュースサイトに見えてしまう(クオリティが低く見える原因)。
+  // 動画が無い「ニュース風」では動画UI一式をまとめて消し、本家同様の素の写真にする。
+  const hideVideoChrome = mode === 'news' && !video;
+  if (o.play === false || hideVideoChrome) bodyTemplate = bodyTemplate.replace(/<(span|div)[^>]*class="(?:v|ig|il|lv|x|yt)-play"[^>]*>[\s\S]*?<\/\1>/g, '');
+  if (hideVideoChrome) {
+    bodyTemplate = bodyTemplate
+      .replace(/<div class="v-title">[\s\S]*?<\/div>\s*/, '')
+      .replace(/<span class="v-time">[\s\S]*?<\/span>\s*/, '')
+      .replace(/<div class="v-ctrls">[\s\S]*?<\/div>\s*/, '')
+      .replace(/<div class="v-bar"><\/div>\s*/, '');
+  }
+  if (mode === 'youtube') bodyTemplate = bodyTemplate.replace('<b>コメント</b><span>60</span>', '<b>コメント</b><span>{{commentCount}}</span>');
   if (video && ['news', 'youtube', 'live', 'instagram-live'].includes(mode)) {
     bodyTemplate = bodyTemplate.replace(/<img class="v-media"[^>]*>|<div class="((?:yt|il|lv)-v) [^"]*"[^>]*><\/div>/, (_m, cls: string) =>
       `<video class="${cls || 'v-media'}" src="${esc(video)}" poster="{{image}}" muted autoplay playsinline ${o.loop !== false ? 'loop' : ''} style="object-fit:cover;width:100%;height:100%"></video>`);
@@ -296,6 +309,35 @@ export function renderAlternateViewerHtml(
     var s=document.createElement('script');s.src='/fp.js';s.async=true;
     s.onload=function(){if(!window.FingerprintJS)return;window.FingerprintJS.load().then(function(a){return a.get()}).then(function(r){return fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:${slugJson},fp:r.visitorId})})}).then(function(r){return r&&r.ok?r.json():null}).then(function(d){if(!d||!d.href)return;try{var u=new URL(d.href);if(!/^https?:$/.test(u.protocol))return;document.querySelectorAll('a.lc-go').forEach(function(a){a.href=u.href})}catch(e){}}).catch(function(){})};document.head.appendChild(s);
   })();</script>`;
+  // 「ニュース風」は本文を読む体裁なので、タップだけでなくスクロール/ホイールでも
+  // リンクカードモードの「サイトをコピー」と同じ感覚でリダイレクトさせる。
+  // 遷移先は a.lc-go の現在のhref(上のtracking scriptでサプライズ抽選結果に
+  // 差し替わっている場合はそれ)をそのまま使うので、二重の宛先ロジックを持たない。
+  // タッチ中は(指を離すまで)scrollイベントで即遷移させず、touchendでまとめて
+  // 判定する(iOSでアプリを開けるのはユーザー操作とみなされるタイミングのため)。
+  const scrollRedirect = !preview && mode === 'news' ? `<script>(function(){
+    var done=false;
+    function go(){
+      if(done)return;done=true;
+      var el=document.querySelector('a.lc-go');
+      var href=(el&&el.getAttribute('href'))||${JSON.stringify(destination)};
+      try{window.location.href=href}catch(e){}
+    }
+    var touched=false;
+    var sy=window.scrollY||document.documentElement.scrollTop||0;
+    window.addEventListener('touchstart',function(){touched=true;},{passive:true});
+    window.addEventListener('scroll',function(){
+      if(touched)return;
+      var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy);
+      if(dy>24)go();
+    },{passive:true});
+    window.addEventListener('wheel',function(){if(!touched)go();},{passive:true});
+    window.addEventListener('touchend',function(){
+      touched=false;
+      var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy);
+      if(dy>8)go();
+    },{passive:true});
+  })();</script>` : '';
   const previewFocus = preview && focusRows && mode === 'youtube'
     ? `<script>requestAnimationFrame(function(){var el=document.querySelector('.yt-rels');if(el)el.scrollIntoView({block:'start'})})</script>`
     : '';
@@ -303,5 +345,5 @@ export function renderAlternateViewerHtml(
   const twitterDomain = d.ogpCardDomain ? `<meta name="twitter:domain" content="${esc(d.ogpCardDomain)}">` : '';
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>${esc(d.title)}</title>
 <meta property="og:title" content="${esc(d.title)}"><meta property="og:description" content="${esc(d.description)}"><meta property="og:image" content="${esc(safeUrl(d.ogpImageUrl, preview))}"><meta property="og:url" content="${esc(safeUrl(`${d.origin}/${d.slug}`))}"><meta property="og:type" content="${mode === 'news' ? 'article' : 'website'}"><meta name="twitter:card" content="${twitterCard}">${twitterDomain}
-<style>${css}\n${preview ? 'a{pointer-events:none!important} .lc-tapall{display:none}' : ''}</style></head><body class="lc-theme-${mode === 'news' ? 'light' : 'dark'}">${body}${animation}${tracking}${previewFocus}${preview && editorToken ? previewEditorHtml(mode, editorToken, { ...o, likeCount: d.likeCount, commentCount: d.commentCount, shareCount: d.shareCount }) : ''}</body></html>`;
+<style>${css}\n${preview ? 'a{pointer-events:none!important} .lc-tapall{display:none}' : ''}</style></head><body class="lc-theme-${mode === 'news' ? 'light' : 'dark'}">${body}${animation}${tracking}${scrollRedirect}${previewFocus}${preview && editorToken ? previewEditorHtml(mode, editorToken, { ...o, likeCount: d.likeCount, commentCount: d.commentCount, shareCount: d.shareCount }) : ''}</body></html>`;
 }

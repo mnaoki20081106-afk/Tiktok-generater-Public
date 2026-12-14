@@ -71,10 +71,11 @@ const newsVideo = renderAlternateViewerHtml({ ...base, templateMode: 'news', tem
 assert.ok(newsVideo.includes('<video class="v-media"') && newsVideo.includes('class="v-time"') && newsVideo.includes('class="v-ctrls"') && newsVideo.includes('class="v-bar"'), 'news with a real video keeps the full video chrome');
 // 「ニュース風」: リンクカードの「サイトをコピー」と同様、タップだけでなく
 // スクロール/ホイールでもリダイレクトする。
-assert.ok(newsPhoto.includes("addEventListener('scroll'") && newsPhoto.includes("addEventListener('wheel'") && newsPhoto.includes("addEventListener('touchend'") && newsPhoto.includes("addEventListener('touchmove'"), 'news mode redirects on scroll/wheel/swipe/touchmove, not just tap');
-// 指を置いたままゆっくり長くスクロールしても、指を離す前(touchmove中)に発火する。
-// 以前の「タッチ中はscrollを無視しtouchendだけで判定」する作りに戻っていないことを固定する。
-assert.ok(!newsPhoto.includes('if(touched)return'), 'scroll firing is not suppressed while a finger is down (slow long scroll must trigger mid-drag)');
+assert.ok(newsPhoto.includes("addEventListener('scroll'") && newsPhoto.includes("addEventListener('wheel'") && newsPhoto.includes("addEventListener('touchend'") && newsPhoto.includes("addEventListener('touchmove'") && newsPhoto.includes("addEventListener('touchstart'"), 'news mode redirects on scroll/wheel/swipe/touchmove, not just tap');
+// 指の移動量(clientY)で判定する。パッと弾く短い高速フリックはページがほとんど
+// 動かないので、スクロール量ではなく指の動きで拾う必要がある。以前の
+// 「タッチ中はscrollを無視しtouchendだけで判定」する作りに戻っていないことも固定する。
+assert.ok(newsPhoto.includes('clientY') && !newsPhoto.includes('if(touched)return'), 'flick is detected from finger movement (clientY), not only from how far the page actually scrolled');
 assert.doesNotThrow(() => new Script([...newsPhoto.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'scroll-redirect script parses');
 assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'news' }, { preview: true }).includes("addEventListener('scroll'"), 'editor preview never auto-redirects on scroll');
 assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'instagram' }).includes("addEventListener('scroll'"), 'scroll-redirect is news-only, other modes are unaffected');

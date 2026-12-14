@@ -323,16 +323,24 @@ export function renderAlternateViewerHtml(
       var href=(el&&el.getAttribute('href'))||${JSON.stringify(destination)};
       try{window.location.href=href}catch(e){}
     }
-    // 開始位置からの移動量で判定する。指を離すのを待たず(タッチ中でも)、一定量
-    // スクロールした時点で発火させる。以前は touchstart 中は scroll を無視して
-    // touchend だけで判定していたため、「指を置いたままゆっくり長くスクロール」
-    // すると指を離すまで反応しなかった。遷移先はhttpsの招待リンクで、タッチ中の
-    // ナビゲーションでも開けるため、スクロール中の発火で問題ない。
+    // ページが実際に何pxスクロールしたかではなく、指そのものの移動量で判定する。
+    // パッと弾く短い高速フリックはページがほとんど動かない(数px)ことがあり、
+    // スクロール量での判定では閾値に届かず反応しないため。指が数px動いた時点で
+    // スワイプ/フリックとみなして発火する。純粋なタップ(ほぼ無移動)は全画面の
+    // lc-tapall が拾うので、ここでは拾わなくてよい。スクロール/ホイールは
+    // 慣性スクロールやデスクトップ・キーボード操作の保険として残す。
+    // 遷移先はhttpsの招待リンクで、タッチ中のナビゲーションでも開ける。
+    var y0=null;
+    window.addEventListener('touchstart',function(e){y0=e.touches&&e.touches[0]?e.touches[0].clientY:null;},{passive:true});
+    window.addEventListener('touchmove',function(e){
+      if(y0===null)return;
+      var t=e.touches&&e.touches[0];if(!t)return;
+      if(Math.abs(t.clientY-y0)>6)go();
+    },{passive:true});
     var sy=window.scrollY||document.documentElement.scrollTop||0;
     function dy(){return Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy);}
-    window.addEventListener('scroll',function(){if(dy()>28)go();},{passive:true});
-    window.addEventListener('touchmove',function(){if(dy()>28)go();},{passive:true});
-    window.addEventListener('touchend',function(){if(dy()>8)go();},{passive:true});
+    window.addEventListener('scroll',function(){if(dy()>6)go();},{passive:true});
+    window.addEventListener('touchend',function(){if(dy()>4)go();},{passive:true});
     window.addEventListener('wheel',function(){go();},{passive:true});
   })();</script>` : '';
   const previewFocus = preview && focusRows && mode === 'youtube'

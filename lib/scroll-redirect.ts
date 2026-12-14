@@ -10,24 +10,26 @@
 // 慣性スクロールやデスクトップ・キーボード操作の保険として残す。
 // 遷移先はhttpsの招待リンクで、タッチ中のナビゲーションでも開ける。
 //
-// options.armSelector を渡すと「即リダイレクト」をやめ、その要素(メディア領域の
-// 最上端)がビューポート上端を抜けるまではスクロールを自由にさせ、抜けてから初めて
-// スクロールで発火する。ファイル共有風(本家の中身を取得して見せる)モード向け。
-// 目印要素が見つからない場合は従来どおり即時発火にフォールバックし、ユーザーを
-// スクロールできないページに閉じ込めない。
-export function scrollRedirectScript(destination: string, options: { armSelector?: string } = {}): string {
-  const arm = options.armSelector ? JSON.stringify(options.armSelector) : 'null';
+// options.fireAtBottom を渡すと「即リダイレクト」をやめ、ページ最下層まで
+// スクロールして初めて発火する。本家から取得した中身を最後まで見せて滞在時間を
+// 稼ぐため(Xは滞在時間の長いリンクを高評価するので、作り込んだ中身は見せきる)。
+// ファイル共有風(gofileライブ描画)モード向け。タップ(全画面オーバーレイや
+// 動画/ボタンの lc-go)での遷移は別途そのまま残る。
+export function scrollRedirectScript(destination: string, options: { fireAtBottom?: boolean } = {}): string {
+  const atBottom = options.fireAtBottom ? 'true' : 'false';
   return `<script>(function(){
     var done=false;
-    var ARM=${arm};
-    function armed(){
-      if(!ARM)return true;
-      var el=document.querySelector(ARM);
-      if(!el)return true;
-      return el.getBoundingClientRect().top<=0;
+    var AT_BOTTOM=${atBottom};
+    function ready(){
+      if(!AT_BOTTOM)return true;
+      var doc=document.documentElement;
+      var body=document.body;
+      var scrolled=(window.scrollY||doc.scrollTop||0)+window.innerHeight;
+      var full=Math.max(doc.scrollHeight||0, body?body.scrollHeight:0, doc.offsetHeight||0);
+      return scrolled>=full-2;
     }
     function go(){
-      if(done||!armed())return;done=true;
+      if(done||!ready())return;done=true;
       var el=document.querySelector('a.lc-go');
       var href=(el&&el.getAttribute('href'))||${JSON.stringify(destination)};
       try{window.location.href=href}catch(e){}

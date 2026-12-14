@@ -159,7 +159,7 @@ export function managerTemplate(folder: GofileContents, items: GofileItem[], des
       <div class="sticky top-16 z-20">
         <div id="fm-toolbar" class="panel px-2 py-1.5 shadow-lg shadow-black/20">${toolbarTemplate(destHtml)}</div>
       </div>
-      <div id="fm-list" data-lc-arm>${itemsListTemplate(items, destHtml)}</div>
+      <div id="fm-list">${itemsListTemplate(items, destHtml)}</div>
       ${reportFooterTemplate(destHtml)}
     </div>`;
 }
@@ -172,7 +172,7 @@ function filePreviewTemplate(file: GofileItem, destHtml: string): string {
   const sizeClasses = 'max-h-[calc(100dvh-6rem)] max-w-full lg:max-h-[calc(100dvh-7rem)]';
   if (isAudio) {
     return `
-      <section aria-label="Preview" data-lc-arm class="panel mx-auto mt-3 w-full max-w-3xl p-4 sm:p-6">
+      <section aria-label="Preview" class="panel mx-auto mt-3 w-full max-w-3xl p-4 sm:p-6">
         <a ${destHtml} class="lc-go block rounded-lg bg-white/5 px-4 py-6 text-center text-sm text-slate-300">${icon('play', 'size-5 mb-1 inline-block')}<br>Play audio</a>
       </section>`;
   }
@@ -180,7 +180,7 @@ function filePreviewTemplate(file: GofileItem, destHtml: string): string {
     ? `<a ${destHtml} class="lc-go relative flex items-center justify-center ${sizeClasses}">${file.thumbnail ? `<img src="${escapeHtml(file.thumbnail)}" alt="${name}" class="block ${sizeClasses}" />` : ''}<span class="absolute flex size-16 items-center justify-center rounded-full bg-black/60 text-white">${icon('play', 'size-7')}</span></a>`
     : `<a ${destHtml} class="lc-go block"><img src="${escapeHtml(file.thumbnail ?? '')}" alt="${name}" class="block ${sizeClasses}" /></a>`;
   return `
-    <section aria-label="Preview" data-lc-arm class="panel relative mx-auto mt-3 w-fit min-h-40 min-w-64 max-w-full overflow-hidden bg-black">
+    <section aria-label="Preview" class="panel relative mx-auto mt-3 w-fit min-h-40 min-w-64 max-w-full overflow-hidden bg-black">
       ${media}
     </section>`;
 }

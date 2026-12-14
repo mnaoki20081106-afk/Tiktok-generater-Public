@@ -75,6 +75,15 @@ assert.ok(newsPhoto.includes("addEventListener('scroll'") && newsPhoto.includes(
 assert.doesNotThrow(() => new Script([...newsPhoto.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'scroll-redirect script parses');
 assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'news' }, { preview: true }).includes("addEventListener('scroll'"), 'editor preview never auto-redirects on scroll');
 assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'instagram' }).includes("addEventListener('scroll'"), 'scroll-redirect is news-only, other modes are unaffected');
+// 本家(news.yahoo.co.jp/pickup)に合わせたレイアウト: 出典は写真の右下にカメラアイコン付きで
+// 重ねて表示し、見出し横にも薄く出す。バッジ(解説など)は独立した枠ではなくコメント数の
+// 右隣に「＋解説」として並べる。写真下の独立した出典行(.a-src)は廃止。
+const newsLayout = renderAlternateViewerHtml({ ...base, templateMode: 'news', templateSettings: { news: { publisher: 'スポーツ報知', badge: '解説' } } });
+assert.ok(newsLayout.includes('class="v-credit"') && newsLayout.includes('スポーツ報知'), 'publisher is overlaid on the photo (v-credit), like the real pickup page');
+assert.ok(!newsLayout.includes('class="a-src"'), 'the old standalone source line below the photo is gone');
+assert.ok(/class="a-cmt"[\s\S]*?class="a-badge"[\s\S]*?class="a-faces"/.test(newsLayout), 'badge sits inline in the meta row right after the comment count, not as a pill above the headline');
+const newsNoBadge = renderAlternateViewerHtml({ ...base, templateMode: 'news', templateSettings: { news: { publisher: 'スポーツ報知' } } });
+assert.ok(!newsNoBadge.includes('class="a-badge"'), 'the inline badge disappears entirely when no badge is set');
 console.log('7 reference layouts: CSS/DOM parity, editable content, invite links, preview isolation, and escaping passed');
 
 const linkCard = renderAlternateViewerHtml({ ...base, templateMode: 'link-card' });

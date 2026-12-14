@@ -42,7 +42,7 @@ const SAMPLE_TEXT: Record<string, Record<string, string>> = {
   },
 };
 export const PREVIEW_TEXT_TARGETS: Record<string, Record<string, string>> = {
-  news: { commentCount: '.a-cmt', heading: '.v-title,.a-title', publisher: '.a-src,.a-pub', body: '.a-text', duration: '.v-time', badge: '.a-badge', cta: '.a-cta-btn' },
+  news: { commentCount: '.a-cmt', heading: '.v-title,.a-title', publisher: '.a-pub,.v-credit', body: '.a-text', duration: '.v-time', badge: '.a-badge', cta: '.a-cta-btn' },
   instagram: { likeCount: '.ig-bar-like', heading: '.ig-name', headline: '.ig-h', cta: '.ig-btn-main' },
   'instagram-live': { likeCount: '.il-eye', heading: '.il-name', notice: '.il-note p', cta: '.il-note-b', comments: '.il-feed-in' },
   live: { likeCount: '.lv-eye', heading: '.lv-nm', cta: '.lv-cta span', comments: '.lv-feed-in' },

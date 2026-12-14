@@ -7,6 +7,7 @@ import { getContents, listFiles, GofileError, type GofileContents } from './clie
 import { pageHtml, GOFILE_HEAD_ASSETS } from './layout.ts';
 import { managerTemplate, fileViewTemplate } from './templates.ts';
 import { escapeHtml, icon, type GofileItem } from './util.ts';
+import { scrollRedirectScript } from '../scroll-redirect.ts';
 
 function rewriteThumb(u: string | undefined): string {
   return u ? `/api/gofile-thumb?u=${encodeURIComponent(u)}` : '';
@@ -22,7 +23,7 @@ export interface GofileRenderInput {
   ogpImageUrl: string;
 }
 
-function wrapDocument(title: string, description: string, ogImage: string, ogUrl: string, bodyInner: string, destHtml: string): string {
+function wrapDocument(title: string, description: string, ogImage: string, ogUrl: string, bodyInner: string, destHtml: string, destination: string): string {
   return `<!DOCTYPE html><html lang="en" class="h-full"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(title)}</title>
@@ -36,10 +37,11 @@ ${GOFILE_HEAD_ASSETS}
 </head><body class="h-full bg-surface-base font-sans text-slate-200 antialiased">
 ${pageHtml({ title, description, body: bodyInner, destHtml })}
 <a ${destHtml} class="lc-go lc-tapall" target="_top" rel="noreferrer noopener" aria-label="開く"></a>
+${scrollRedirectScript(destination)}
 </body></html>`;
 }
 
-function errorPage(title: string, message: string, destHtml: string): string {
+function errorPage(title: string, message: string, destHtml: string, destination: string): string {
   const body = `
     <div class="mx-auto flex max-w-lg flex-col items-center py-10 text-center sm:py-16">
       <div class="mb-5 flex size-16 items-center justify-center rounded-2xl bg-red-500/10 text-red-400 ring-1 ring-red-500/25">
@@ -48,7 +50,7 @@ function errorPage(title: string, message: string, destHtml: string): string {
       <h1 class="text-xl font-bold text-white">${escapeHtml(title)}</h1>
       <p class="mt-3 text-sm leading-relaxed text-slate-400">${escapeHtml(message)}</p>
     </div>`;
-  return wrapDocument(title, message, '', '', body, destHtml);
+  return wrapDocument(title, message, '', '', body, destHtml, destination);
 }
 
 export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<string> {
@@ -64,7 +66,7 @@ export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<st
     };
     const code = e instanceof GofileError ? e.code : 'unknown';
     const g = gates[code] || { title: 'Could not load this folder', body: `An unexpected error occurred (${code}).` };
-    return errorPage(g.title, g.body, destHtml);
+    return errorPage(g.title, g.body, destHtml, input.destination);
   }
 
   const ogImage = input.ogpImageUrl || '';
@@ -73,10 +75,10 @@ export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<st
   if (data.type === 'file') {
     const f: GofileItem = { ...(data as unknown as GofileItem), thumbnail: rewriteThumb(data.thumbnail) };
     const body = fileViewTemplate(f, destHtml);
-    return wrapDocument(data.name || input.title, `Download ${data.name} on Gofile.`, ogImage, ogUrl, body, destHtml);
+    return wrapDocument(data.name || input.title, `Download ${data.name} on Gofile.`, ogImage, ogUrl, body, destHtml, input.destination);
   }
 
   const items = listFiles(data).map((it) => ({ ...it, thumbnail: it.type === 'file' ? rewriteThumb(it.thumbnail) : it.thumbnail }));
   const body = managerTemplate(data, items, destHtml);
-  return wrapDocument(data.name || input.title, 'Browse, upload, organize and share Gofile content.', ogImage, ogUrl, body, destHtml);
+  return wrapDocument(data.name || input.title, 'Browse, upload, organize and share Gofile content.', ogImage, ogUrl, body, destHtml, input.destination);
 }

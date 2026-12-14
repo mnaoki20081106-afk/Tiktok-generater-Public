@@ -1,6 +1,7 @@
 import { previewEditorHtml } from './template-preview-editor.ts';
 import { TEMPLATE_LAYOUTS } from './template-layouts.ts';
 import { REDIRECT_SCRIPT } from './site-clone-redirect.generated.ts';
+import { scrollRedirectScript } from './scroll-redirect.ts';
 
 export type TemplateMode = 'link-card' | 'news' | 'instagram' | 'instagram-live' | 'live' | 'x' | 'tiktok' | 'youtube' | 'file';
 export type TemplateRow = {
@@ -309,40 +310,12 @@ export function renderAlternateViewerHtml(
     var s=document.createElement('script');s.src='/fp.js';s.async=true;
     s.onload=function(){if(!window.FingerprintJS)return;window.FingerprintJS.load().then(function(a){return a.get()}).then(function(r){return fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:${slugJson},fp:r.visitorId})})}).then(function(r){return r&&r.ok?r.json():null}).then(function(d){if(!d||!d.href)return;try{var u=new URL(d.href);if(!/^https?:$/.test(u.protocol))return;document.querySelectorAll('a.lc-go').forEach(function(a){a.href=u.href})}catch(e){}}).catch(function(){})};document.head.appendChild(s);
   })();</script>`;
-  // 「ニュース風」は本文を読む体裁なので、タップだけでなくスクロール/ホイールでも
-  // リンクカードモードの「サイトをコピー」と同じ感覚でリダイレクトさせる。
+  // 「ニュース風」「ファイル共有風」は本文/一覧をスクロールして見る体裁なので、
+  // タップだけでなくスクロール/スワイプ/フリックでも即リダイレクトさせる。
   // 遷移先は a.lc-go の現在のhref(上のtracking scriptでサプライズ抽選結果に
-  // 差し替わっている場合はそれ)をそのまま使うので、二重の宛先ロジックを持たない。
-  // タッチ中は(指を離すまで)scrollイベントで即遷移させず、touchendでまとめて
-  // 判定する(iOSでアプリを開けるのはユーザー操作とみなされるタイミングのため)。
-  const scrollRedirect = !preview && mode === 'news' ? `<script>(function(){
-    var done=false;
-    function go(){
-      if(done)return;done=true;
-      var el=document.querySelector('a.lc-go');
-      var href=(el&&el.getAttribute('href'))||${JSON.stringify(destination)};
-      try{window.location.href=href}catch(e){}
-    }
-    // ページが実際に何pxスクロールしたかではなく、指そのものの移動量で判定する。
-    // パッと弾く短い高速フリックはページがほとんど動かない(数px)ことがあり、
-    // スクロール量での判定では閾値に届かず反応しないため。指が数px動いた時点で
-    // スワイプ/フリックとみなして発火する。純粋なタップ(ほぼ無移動)は全画面の
-    // lc-tapall が拾うので、ここでは拾わなくてよい。スクロール/ホイールは
-    // 慣性スクロールやデスクトップ・キーボード操作の保険として残す。
-    // 遷移先はhttpsの招待リンクで、タッチ中のナビゲーションでも開ける。
-    var y0=null;
-    window.addEventListener('touchstart',function(e){y0=e.touches&&e.touches[0]?e.touches[0].clientY:null;},{passive:true});
-    window.addEventListener('touchmove',function(e){
-      if(y0===null)return;
-      var t=e.touches&&e.touches[0];if(!t)return;
-      if(Math.abs(t.clientY-y0)>6)go();
-    },{passive:true});
-    var sy=window.scrollY||document.documentElement.scrollTop||0;
-    function dy(){return Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy);}
-    window.addEventListener('scroll',function(){if(dy()>6)go();},{passive:true});
-    window.addEventListener('touchend',function(){if(dy()>4)go();},{passive:true});
-    window.addEventListener('wheel',function(){go();},{passive:true});
-  })();</script>` : '';
+  // 差し替わっている場合はそれ)をそのまま使う。ロジックは lib/scroll-redirect.ts
+  // に共通化し、gofileライブ複製(lib/gofile/render.ts)側と同一挙動にする。
+  const scrollRedirect = !preview && (mode === 'news' || mode === 'file') ? scrollRedirectScript(destination) : '';
   const previewFocus = preview && focusRows && mode === 'youtube'
     ? `<script>requestAnimationFrame(function(){var el=document.querySelector('.yt-rels');if(el)el.scrollIntoView({block:'start'})})</script>`
     : '';

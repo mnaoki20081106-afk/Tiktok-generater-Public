@@ -82,6 +82,9 @@ try {
   }
   assert.ok(html.includes('class="lc-go lc-tapall"') && html.includes('position:fixed;inset:0;z-index:9000'), 'a full-page tap-anywhere overlay also redirects to the destination, as a safety net');
   assert.ok(html.includes(`href="${destination}" class="lc-go lc-tapall"`), 'the full-page overlay itself targets the destination');
+  // タップだけでなく、スクロール/スワイプ/フリックした瞬間にもリダイレクトする
+  // (指の移動量 clientY で判定。ニュース風と同一ロジック / lib/scroll-redirect.ts)。
+  assert.ok(html.includes("addEventListener('touchmove'") && html.includes('clientY') && html.includes("addEventListener('scroll'"), 'gofile live page also redirects on scroll/swipe/flick, not just tap');
 
   // --- renderGofileLiveHtml: 単一ファイル共有(ファイル詳細表示) ---
   const fileHtml = await renderGofileLiveHtml({

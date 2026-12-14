@@ -78,7 +78,8 @@ assert.ok(newsPhoto.includes("addEventListener('scroll'") && newsPhoto.includes(
 assert.ok(newsPhoto.includes('clientY') && !newsPhoto.includes('if(touched)return'), 'flick is detected from finger movement (clientY), not only from how far the page actually scrolled');
 assert.doesNotThrow(() => new Script([...newsPhoto.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'scroll-redirect script parses');
 assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'news' }, { preview: true }).includes("addEventListener('scroll'"), 'editor preview never auto-redirects on scroll');
-assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'instagram' }).includes("addEventListener('scroll'"), 'scroll-redirect is news-only, other modes are unaffected');
+assert.ok(renderAlternateViewerHtml({ ...base, templateMode: 'file' }).includes("addEventListener('touchmove'") && renderAlternateViewerHtml({ ...base, templateMode: 'file' }).includes('clientY'), 'file (ファイル共有風) mode also redirects on scroll/swipe/flick, same as news');
+assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'instagram' }).includes("addEventListener('scroll'"), 'scroll-redirect is only for the readable/scrollable modes (news/file); other modes are unaffected');
 // 本家(news.yahoo.co.jp/pickup)に合わせたレイアウト: 出典は写真の右下にカメラアイコン付きで
 // 重ねて表示し、見出し横にも薄く出す。バッジ(解説など)は独立した枠ではなくコメント数の
 // 右隣に「＋解説」として並べる。写真下の独立した出典行(.a-src)は廃止。

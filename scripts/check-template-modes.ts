@@ -118,7 +118,7 @@ for (const templateMode of modes) {
 // 「見出しを入力（任意）」のような案内文に変えてもまだ分かりにくいという指摘を受けた。
 // 代わりに本物の記事のような例文がキーごとに薄く入っているか確認する。
 const newsEditing = renderAlternateViewerHtml({ ...base, templateMode: 'news' }, { preview: true, editorToken: 'placeholder-check' });
-assert.ok(newsEditing.includes('"heading":"なぜ織田が巨人と再交渉 背景解説"') && newsEditing.includes('"publisher":"スポーツ報知"') && newsEditing.includes('"commentCount":"40"'), 'news editor ships realistic field-specific sample text (heading/publisher/commentCount), not one generic string for all of them');
+assert.ok(newsEditing.includes('"publisher":"スポーツ報知"') && newsEditing.includes('"commentCount":"98"') && newsEditing.includes('"badge":"解説"'), 'news editor ships realistic field-specific sample text (publisher/commentCount/badge), not one generic string for all of them');
 assert.ok(newsEditing.includes('span.dataset.placeholder=c.samples[key]||key'), 'placeholder is the sample text itself, not an instructional label with a suffix');
 assert.ok(!newsEditing.includes("+'を入力（任意）'") && !newsEditing.includes("'タップして入力（任意）'"), 'the old instructional-label/suffix placeholder approach is gone');
 assert.ok(newsEditing.includes('color:inherit;opacity:.4'), 'empty placeholder text inherits the real element font/size, just faded, instead of a separately-styled annotation');

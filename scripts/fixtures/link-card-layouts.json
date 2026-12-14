@@ -1,6 +1,6 @@
 {
   "news": {
-    "cssSha256": "97f479fec825b91c50167ab6928adccc3f34a141e495ba6a3cc3bd823abfe979",
+    "cssSha256": "2c4287840ae8850e5db6cf5ea8845d91a12680b012f21f9d8e6ba1b9f86d3cc0",
     "bodyTags": [
       "div.n-wrap",
       "div.n-head",
@@ -101,6 +101,10 @@
       "/div",
       "div.a-text",
       "/div",
+      "div.a-cta",
+      "a.lc-go a-cta-btn",
+      "/a",
+      "/div",
       "div.a-point",
       "span.a-point-mascot",
       "svg",
@@ -120,10 +124,6 @@
       "span.a-point-b",
       "/span",
       "/div",
-      "/div",
-      "div.a-cta",
-      "a.lc-go a-cta-btn",
-      "/a",
       "/div",
       "/div"
     ]

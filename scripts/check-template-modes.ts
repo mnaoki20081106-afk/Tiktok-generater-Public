@@ -84,6 +84,11 @@ assert.ok(!newsLayout.includes('class="a-src"'), 'the old standalone source line
 assert.ok(/class="a-cmt"[\s\S]*?class="a-badge"[\s\S]*?class="a-faces"/.test(newsLayout), 'badge sits inline in the meta row right after the comment count, not as a pill above the headline');
 const newsNoBadge = renderAlternateViewerHtml({ ...base, templateMode: 'news', templateSettings: { news: { publisher: 'スポーツ報知' } } });
 assert.ok(!newsNoBadge.includes('class="a-badge"'), 'the inline badge disappears entirely when no badge is set');
+// 本家のように、本文は一定量で白くフェードアウトし、その直下に「記事全文を読む」が来る。
+assert.ok(newsLayout.includes('.a-text::after{') && /\.a-text\{[^}]*max-height/.test(TEMPLATE_LAYOUTS.news.css), 'the lead body is clamped and fades to white (max-height + white gradient)');
+assert.ok(/class="a-text"[\s\S]*?class="a-cta"[\s\S]*?class="a-point"/.test(newsLayout), 'the 記事全文を読む button sits right after the faded lead, before ここがポイント');
+const newsEdit = renderAlternateViewerHtml({ ...base, templateMode: 'news' }, { preview: true, editorToken: 'x' });
+assert.ok(newsEdit.includes('.a-text{max-height:none!important'), 'the editor preview unclamps the body so the full text is editable');
 console.log('7 reference layouts: CSS/DOM parity, editable content, invite links, preview isolation, and escaping passed');
 
 const linkCard = renderAlternateViewerHtml({ ...base, templateMode: 'link-card' });

@@ -1163,14 +1163,21 @@ export function DashboardForm({
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
     // gofile.pl の /io/<id> と同じ UA 分岐 302 方式: cardUrl が設定されてる場合、
     // SNSクローラだけその URL へ 302 し、カードはそのネイティブ OGP (本物のドメイン
-    // 表示込み) で描画される。TikTok(/@tiktok)・YouTube(/@YouTube) は twitter:card を
-    // 返すので使える(実測確認済み)。Instagram は全URLでクローラをブロックして
-    // twitter:card を返さないため(実測確認済み)、cardUrl は空のままにし、
-    // post-link.net 自前の og:site_name="Instagram" 演出にフォールバックする。
+    // 表示込み) で描画される。TikTok(/@tiktok)は twitter:card を返すので使える
+    // (実測確認済み)。Instagram は全URLでクローラをブロックして twitter:card を
+    // 返さないため(実測確認済み)、cardUrl は空のままにし、post-link.net 自前の
+    // og:site_name="Instagram" 演出にフォールバックする。
+    // YouTubeは要注意: "/@ハンドル" URL(例: /@YouTube)はページ自体が
+    // og:url に正規のチャンネルID URL(/channel/UC...)を宣言しており、
+    // リクエストURLと一致しない。クローラ側がog:urlとリクエストURLの不一致を
+    // スプーフィング対策として弾くらしく、ハンドルURLを使うとXでカードが
+    // 全く出ず青いリンクのままになる(実機で再現・原因特定済み)。
+    // チャンネルID URL(/channel/UC...)自身はog:urlが自己一致するため、
+    // 必ずこちらを使うこと。
     const OGP_PRESETS: Record<string, { file: string; mime: string; domain: string; title: string; cardUrl: string }> = {
       instagram: { file: '/ogp-presets/instagram.webp', mime: 'image/webp', domain: 'Instagram', title: 'Instagram', cardUrl: '' },
       tiktok:    { file: '/ogp-presets/tiktok.webp',    mime: 'image/webp', domain: 'TikTok',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/@tiktok' },
-      youtube:   { file: '/ogp-presets/youtube.webp',   mime: 'image/webp', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/@YouTube' },
+      youtube:   { file: '/ogp-presets/youtube.webp',   mime: 'image/webp', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ' },
     };
     function syncOgpCardTypeUi() {
       const isSmall = ogpCardTypeInput.value === 'small';

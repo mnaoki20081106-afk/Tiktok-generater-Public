@@ -1,48 +1,74 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { LEET_MAP, toLeet } from '../lib/leet.ts';
+import { KEEP_ORIGINAL_RATE, LEET_MAP, toLeet } from '../lib/leet.ts';
 
-// 大文字 A-Z がすべて揃っている
+// 大文字 A-Z / 小文字 a-z がすべて揃っている
 for (let code = 65; code <= 90; code++) {
   const letter = String.fromCharCode(code);
-  assert.ok(LEET_MAP[letter] && LEET_MAP[letter].length > 0, `${letter} must have candidates`);
+  assert.ok(LEET_MAP[letter]?.length, `${letter} must have candidates`);
 }
-assert.equal(Object.keys(LEET_MAP).length, 26, 'LEET_MAP must contain exactly A-Z');
+for (let code = 97; code <= 122; code++) {
+  const letter = String.fromCharCode(code);
+  assert.ok(LEET_MAP[letter]?.length, `${letter} must have candidates`);
+}
+assert.equal(Object.keys(LEET_MAP).length, 52, 'LEET_MAP must contain A-Z and a-z');
 
 // ユーザー仕様どおりの候補数
 const expectedCounts: Record<string, number> = {
   A: 6, B: 5, C: 6, D: 4, E: 6, F: 4, G: 4, H: 6, I: 7, J: 4, K: 6, L: 5, M: 6,
   N: 3, O: 6, P: 5, Q: 3, R: 3, S: 4, T: 5, U: 3, V: 6, W: 5, X: 7, Y: 3, Z: 5,
+  a: 1, b: 1, c: 4, d: 1, e: 1, f: 1, g: 2, h: 1, i: 2, j: 2, k: 1, l: 3, m: 1,
+  n: 1, o: 2, p: 1, q: 1, r: 1, s: 3, t: 1, u: 1, v: 3, w: 3, x: 2, y: 1, z: 2,
 };
 for (const [letter, n] of Object.entries(expectedCounts)) {
   assert.equal(LEET_MAP[letter].length, n, `${letter} should have ${n} candidates`);
 }
 
-// 候補はどれも素の ASCII 文字ではない(= ちゃんと別のコードポイントに置換される)
+// 候補はユニークで、そのキー文字そのものではない(= ちゃんと別コードポイントに置換)
 for (const [letter, candidates] of Object.entries(LEET_MAP)) {
   assert.equal(new Set(candidates).size, candidates.length, `${letter} candidates must be unique`);
   for (const c of candidates) {
-    assert.notEqual(c, letter, `${letter} candidate must not be the plain ASCII letter`);
-    assert.doesNotMatch(c, /^[A-Za-z]$/, `${letter} candidate "${c}" must not be ASCII`);
+    assert.notEqual(c, letter, `${letter} candidate must differ from the key char`);
   }
 }
 
-// 常に先頭候補を選ぶ決定論的 pick で、入力長と変換規則を検証
+// --- 変換ロジック ---
 const first = (arr: string[]) => arr[0];
-const converted = toLeet('HELLO', first);
-assert.equal([...converted].length, 5, 'output length must match input length (uppercase)');
-assert.equal(converted, LEET_MAP.H[0] + LEET_MAP.E[0] + LEET_MAP.L[0] + LEET_MAP.L[0] + LEET_MAP.O[0]);
+// rand=()=>1 は常に「置換する」側(keepRateより大)を強制する
+const alwaysConvert = { pick: first, rand: () => 1 } as const;
+// rand=()=>0 は常に「オリジナルを残す」側を強制する
+const alwaysKeep = { rand: () => 0 } as const;
 
-// 大文字だけ変換、小文字・数字・記号・日本語・空白はそのまま
-assert.equal(toLeet('abc', first), 'abc', 'lowercase must be untouched');
-assert.equal(toLeet('123 あ!', first), '123 あ!', 'digits/space/japanese/symbols must be untouched');
-assert.equal(toLeet('Aa', first), LEET_MAP.A[0] + 'a', 'only uppercase A is converted in "Aa"');
+const converted = toLeet('HELLO', alwaysConvert);
+assert.equal([...converted].length, 5, 'output length must match input length');
+assert.equal(
+  converted,
+  LEET_MAP.H[0] + LEET_MAP.E[0] + LEET_MAP.L[0] + LEET_MAP.L[0] + LEET_MAP.O[0],
+);
 
-// ランダム版でも長さは保たれ、素の A-Z は残らない
-const randomOut = toLeet('THE QUICK BROWN FOX');
-assert.equal([...randomOut].length, [...'THE QUICK BROWN FOX'].length, 'random output keeps length');
-assert.doesNotMatch(randomOut, /[A-Z]/, 'no plain uppercase A-Z should remain after conversion');
+// 小文字も変換される
+assert.equal(toLeet('abc', alwaysConvert), LEET_MAP.a[0] + LEET_MAP.b[0] + LEET_MAP.c[0]);
+
+// 数字・空白・日本語・記号はそのまま
+assert.equal(toLeet('123 あ!', alwaysConvert), '123 あ!');
+
+// keepOriginalRate=0 を強制すると全文字そのまま残る(混ぜ込みの要)
+assert.equal(toLeet('Hello World', alwaysKeep), 'Hello World');
+assert.equal(toLeet('Hello World', { pick: first, keepOriginalRate: 1 }), 'Hello World');
+
+// 既定の混ぜ込み確率は 0.3
+assert.equal(KEEP_ORIGINAL_RATE, 0.3);
+
+// keepOriginalRate=0.5 だと、乱数しきい値未満はオリジナル・以上は置換で混在する
+const seq = [0.1, 0.9, 0.2, 0.8]; // keep, convert, keep, convert
+let i = 0;
+const mixed = toLeet('ABCD', { pick: first, rand: () => seq[i++], keepOriginalRate: 0.5 });
+assert.equal(mixed, 'A' + LEET_MAP.B[0] + 'C' + LEET_MAP.D[0], 'should mix original and converted');
+
+// ランダム既定でも長さは保たれる
+const randomOut = toLeet('The Quick Brown Fox 2024');
+assert.equal([...randomOut].length, [...'The Quick Brown Fox 2024'].length, 'random output keeps length');
 
 // ナビゲーションと画面が配線されている
 const header = fs.readFileSync(new URL('../components/StudioHeader.tsx', import.meta.url), 'utf8');
@@ -53,4 +79,4 @@ const converterUi = fs.readFileSync(new URL('../app/leet/leet-converter.tsx', im
 assert.match(converterUi, /clipboard\.writeText/, 'converter must offer clipboard copy');
 assert.match(converterUi, /toLeet/, 'converter must use the shared toLeet()');
 
-console.log('✅ LEET変換(ホモグリフ置換) checks passed');
+console.log('✅ LEET変換(ホモグリフ置換・小文字/30%混在) checks passed');

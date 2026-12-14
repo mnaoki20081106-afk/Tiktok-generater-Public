@@ -65,10 +65,11 @@ export function LeetConverter() {
           className="leet-textarea"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="ここにテキストを入力。大文字アルファベットがLEETに変換されます。"
+          placeholder="ここにテキストを入力。アルファベット(大文字・小文字)がLEETに変換されます。"
           rows={5}
           spellCheck={false}
-          autoCapitalize="characters"
+          autoCapitalize="off"
+          autoCorrect="off"
         />
       </div>
 

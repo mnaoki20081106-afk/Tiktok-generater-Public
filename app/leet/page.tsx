@@ -12,7 +12,7 @@ export default function LeetPage() {
         <p className="studio-eyebrow">TEXT TOOL</p>
         <h1 className="workspace-title">LEET変換</h1>
         <p className="text-sm text-slate-400">
-          テキスト内の大文字アルファベットを、見た目がそっくりな別の文字(ホモグリフ)に置き換えます。
+          テキスト内のアルファベットを、見た目がそっくりな別の文字(ホモグリフ)に置き換えます。一部はわざと元の文字を残して自然に混ぜます。
         </p>
       </div>
 

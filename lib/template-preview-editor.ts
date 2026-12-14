@@ -1,4 +1,13 @@
 // Editor-only runtime. Public pages never include this script or editing styles.
+// どの入力欄も同じ「タップして入力（任意）」だったため、見出し・本文・コメント数の
+// 区別がつかないという指摘があった。キーごとに何を入力する欄かが分かる文言にする。
+const FIELD_LABELS: Record<string, string> = {
+  heading: '見出し', headline: '見出し', body: '本文', publisher: '出典・発信元',
+  duration: '動画の長さ', badge: 'バッジ（速報など）', cta: 'ボタンの文字',
+  commentCount: 'コメント数', likeCount: 'いいね数', shareCount: 'リポスト数',
+  notice: '案内文', handle: 'ユーザーID', ago: '経過時間', channel: 'チャンネル名',
+  teaser: '概要', name: 'ファイル名', title: 'タイトル',
+};
 export const PREVIEW_TEXT_TARGETS: Record<string, Record<string, string>> = {
   news: { commentCount: '.a-cmt', heading: '.v-title,.a-title', publisher: '.a-src,.a-pub', body: '.a-text', duration: '.v-time', badge: '.a-badge', cta: '.a-cta-btn' },
   instagram: { likeCount: '.ig-bar-like', heading: '.ig-name', headline: '.ig-h', cta: '.ig-btn-main' },
@@ -9,7 +18,7 @@ export const PREVIEW_TEXT_TARGETS: Record<string, Record<string, string>> = {
   file: { heading: '.gf h1,.gf h2', cta: '.gf-dl' },
 };
 export function previewEditorHtml(mode: string, token: string, options: object): string {
-  const config = JSON.stringify({ mode, token, options, targets: PREVIEW_TEXT_TARGETS[mode] }).replace(/</g, '\\u003c');
+  const config = JSON.stringify({ mode, token, options, targets: PREVIEW_TEXT_TARGETS[mode], labels: FIELD_LABELS }).replace(/</g, '\\u003c');
   return `<style>
 [data-edit-text]{pointer-events:auto!important;cursor:text;white-space:pre-wrap;min-width:24px;min-height:1em;outline:1px dashed #69dfff66;outline-offset:3px}
 [data-edit-text]:focus{outline:2px solid #67e8f9;box-shadow:0 0 14px #38bdf866}
@@ -31,7 +40,7 @@ function edit(el,key,index){
  span.textContent=String(value??''); 
  if(key==='comments')el.replaceChildren(span);
  else {Array.from(el.childNodes).filter(n=>n.nodeType===3||n.nodeName==='BR').forEach(n=>n.remove());el.prepend(span);if(key==='handle')el.prepend(document.createTextNode('@'));if(key==='duration')el.prepend(document.createTextNode('0:00 / '));}
- span.contentEditable='plaintext-only';span.dataset.editText=key;span.dataset.placeholder='タップして入力（任意）';
+ span.contentEditable='plaintext-only';span.dataset.editText=key;span.dataset.placeholder=(c.labels[key]||key)+'を入力（任意）';
  span.setAttribute('role','textbox');span.setAttribute('aria-label',key+'を編集');span.tabIndex=0;
  span.addEventListener('input',()=>{const value=plain(span).slice(0,2000);send({type:'text',key,index,value});if(index===undefined)document.querySelectorAll('[data-edit-text]').forEach(other=>{if(other!==span&&other.dataset.editText===key)other.textContent=value;});});
  span.addEventListener('blur',()=>send({type:'commit'}));

@@ -114,6 +114,13 @@ for (const templateMode of modes) {
   const published = renderAlternateViewerHtml(data);
   assert.ok(!published.includes('template-editor') && !published.includes('data-edit-text'), 'editor never leaks to published pages');
 }
+// エディターのタップ入力欄は全部「タップして入力（任意）」で見分けがつかなかった。
+// キーごとに何の欄か分かる文言(見出し/本文/コメント数など)になっているか確認する。
+const newsEditing = renderAlternateViewerHtml({ ...base, templateMode: 'news' }, { preview: true, editorToken: 'placeholder-check' });
+assert.ok(newsEditing.includes('"heading":"見出し"') && newsEditing.includes('"body":"本文"') && newsEditing.includes('"commentCount":"コメント数"'), 'news editor ships field-specific labels (heading/body/commentCount), not one generic string for all of them');
+assert.ok(newsEditing.includes("+'を入力（任意）'"), 'placeholder is built per-field at runtime from the label');
+assert.ok(!newsEditing.includes("'タップして入力（任意）'"), 'the old one-size-fits-all placeholder string is gone');
+
 const localImage = 'data:image/png;base64,iVBORw0KGgo=';
 const localPreview = renderAlternateViewerHtml({ ...base, templateMode: 'instagram', backgroundUrl: localImage }, { preview: true, editorToken: 'local-image' });
 assert.ok(localPreview.includes(localImage), 'sandboxed preview accepts a local image data URL');

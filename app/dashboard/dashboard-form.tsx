@@ -1014,6 +1014,53 @@ export function DashboardForm({
           }
         });
         gfActions.append(gfFetchBtn);
+
+        // ===== Gofile TOP20(本家 gofil-maker の伸び率ランキングの輸入版) =====
+        // 「取得する」の横に置く。アクセスの伸び順の上位20件から選んで、そのまま取得フローに流す。
+        const gfTop20Btn = document.createElement('button'); gfTop20Btn.type = 'button'; gfTop20Btn.className = styles.fileBtn;
+        gfTop20Btn.textContent = 'TOP20から選ぶ';
+        const gfTop20Panel = document.createElement('div'); gfTop20Panel.className = styles.youtubeAutoPanel; gfTop20Panel.hidden = true; gfTop20Panel.style.marginTop = '8px';
+        let top20Loaded = false;
+        gfTop20Btn.addEventListener('click', async () => {
+          gfTop20Panel.hidden = !gfTop20Panel.hidden;
+          if (gfTop20Panel.hidden || top20Loaded) return;
+          gfTop20Panel.textContent = '読み込み中...';
+          try {
+            const res = await fetch('/api/gofile-top20');
+            const data = await res.json().catch(() => null) as {
+              items?: Array<{ rank: number; code: string; title: string; score: number; itemCount: number; usageCount: number; isNew: boolean }>;
+              newCount?: number; error?: string;
+            } | null;
+            if (!res.ok || !data?.items) throw new Error(data?.error || '取得に失敗しました。');
+            top20Loaded = true;
+            gfTop20Panel.textContent = '';
+            const head = document.createElement('p'); head.className = styles.hint;
+            head.textContent = `アクセスの伸び順TOP20。初めて入ったものは「初登場」。${data.newCount ? `(初登場 ${data.newCount}件)` : ''}`;
+            gfTop20Panel.append(head);
+            if (data.items.length === 0) {
+              const empty = document.createElement('p'); empty.className = styles.hint; empty.textContent = 'ランキングが空です。';
+              gfTop20Panel.append(empty);
+              return;
+            }
+            for (const it of data.items) {
+              const row = document.createElement('div'); row.className = styles.youtubeAutoActions;
+              row.style.justifyContent = 'space-between'; row.style.alignItems = 'center'; row.style.gap = '8px';
+              const label = document.createElement('span'); label.className = styles.hint; label.style.flex = '1';
+              label.textContent = `${it.rank}. ${it.title}${it.isNew ? ' 🔰初登場' : ''} ・スコア${it.score} ・${it.itemCount}件`;
+              const pick = document.createElement('button'); pick.type = 'button'; pick.className = styles.fileBtn; pick.textContent = 'これにする';
+              pick.addEventListener('click', () => { gfUrlInput.value = it.code; gfTop20Panel.hidden = true; gfFetchBtn.click(); });
+              row.append(label, pick);
+              gfTop20Panel.append(row);
+            }
+          } catch (e) {
+            gfTop20Panel.textContent = '';
+            const err = document.createElement('p'); err.className = styles.hint; err.style.color = '#ff8a8a';
+            err.textContent = 'TOP20の取得に失敗しました: ' + (e instanceof Error ? e.message : '不明');
+            gfTop20Panel.append(err);
+          }
+        });
+        gfActions.append(gfTop20Btn);
+
         if (hasGofile) {
           const gfClearBtn = document.createElement('button'); gfClearBtn.type = 'button'; gfClearBtn.className = styles.fileBtn;
           gfClearBtn.textContent = '解除して手動入力に戻す';
@@ -1023,7 +1070,7 @@ export function DashboardForm({
           });
           gfActions.append(gfClearBtn);
         }
-        gfPanel.append(gfTitle, gfText, gfUrlWrap, gfActions, gfStatus);
+        gfPanel.append(gfTitle, gfText, gfUrlWrap, gfActions, gfStatus, gfTop20Panel);
         modeFields.append(gfPanel);
         if (hasGofile) {
           const gfOkHint = document.createElement('p'); gfOkHint.className = styles.hint;

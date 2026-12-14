@@ -48,7 +48,7 @@ ${canonical}
 <meta property="og:title" content="${escapeHtml(metaTitle)}"><meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:url" content="${escapeHtml(ogUrl)}">
 <meta property="og:image" content="${escapeHtml(ogImage)}"><meta property="og:image:width" content="300"><meta property="og:image:height" content="300"><meta property="og:image:alt" content="Gofile">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(metaTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(ogImage)}"><meta name="twitter:image:alt" content="Gofile">
+<meta name="twitter:card" content="summary"><meta name="twitter:url" content="${escapeHtml(ogUrl)}"><meta name="twitter:title" content="${escapeHtml(metaTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(ogImage)}"><meta name="twitter:image:alt" content="Gofile">
 ${GOFILE_HEAD_ASSETS}
 <style>a.lc-go{cursor:pointer}a.lc-tapall{position:fixed;inset:0;z-index:9000;display:block;background:transparent;}</style>
 </head><body class="h-full bg-surface-base font-sans text-slate-200 antialiased">

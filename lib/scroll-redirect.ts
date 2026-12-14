@@ -10,30 +10,48 @@
 // 慣性スクロールやデスクトップ・キーボード操作の保険として残す。
 // 遷移先はhttpsの招待リンクで、タッチ中のナビゲーションでも開ける。
 //
-// options.fireAtBottom を渡すと「即リダイレクト」をやめ、ページ最下層まで
-// スクロールして初めて発火する。本家から取得した中身を最後まで見せて滞在時間を
-// 稼ぐため(Xは滞在時間の長いリンクを高評価するので、作り込んだ中身は見せきる)。
-// ファイル共有風(gofileライブ描画)モード向け。タップ(全画面オーバーレイや
-// 動画/ボタンの lc-go)での遷移は別途そのまま残る。
+// options.fireAtBottom を渡すと「即リダイレクト」をやめ、スクロールで
+// ページ最下層まで到達して初めて発火する。本家から取得した中身を最後まで見せて
+// 滞在時間を稼ぐため(Xは滞在時間の長いリンクを高評価する)。ファイル共有風
+// (gofileライブ描画)モード向け。タップ(全画面オーバーレイや動画/ボタンの
+// lc-go)での遷移は別途そのまま残る。
+//
+// 「最下層」判定は、(1)スクロールする要素が window とは限らない(内側の
+// overflowコンテナがスクロールする版面もある)ため capture で全要素のscrollを
+// 監視して実際のスクローラを特定し、(2)iOSはURLバー開閉でビューポート高が動的に
+// 変わりピッタリ最下層に噛み合わないため、下から一定マージン以内で「到達」とみなす。
 export function scrollRedirectScript(destination: string, options: { fireAtBottom?: boolean } = {}): string {
   const atBottom = options.fireAtBottom ? 'true' : 'false';
   return `<script>(function(){
     var done=false;
     var AT_BOTTOM=${atBottom};
-    function ready(){
-      if(!AT_BOTTOM)return true;
-      var doc=document.documentElement;
-      var body=document.body;
-      var scrolled=(window.scrollY||doc.scrollTop||0)+window.innerHeight;
-      var full=Math.max(doc.scrollHeight||0, body?body.scrollHeight:0, doc.offsetHeight||0);
-      return scrolled>=full-2;
-    }
+    var MARGIN=64;
     function go(){
-      if(done||!ready())return;done=true;
+      if(done)return;done=true;
       var el=document.querySelector('a.lc-go');
       var href=(el&&el.getAttribute('href'))||${JSON.stringify(destination)};
       try{window.location.href=href}catch(e){}
     }
+    if(AT_BOTTOM){
+      function scrollerOf(target){
+        if(!target||target===document||target===window||target===document.documentElement||target===document.body){
+          return document.scrollingElement||document.documentElement;
+        }
+        return target;
+      }
+      function nearBottom(sc){
+        if(!sc)return false;
+        return (sc.scrollTop+sc.clientHeight)>=(sc.scrollHeight-MARGIN);
+      }
+      function check(e){ if(nearBottom(scrollerOf(e&&e.target)))go(); }
+      // scroll はバブルしないので capture で全要素ぶんを拾う(内側スクローラ対応)
+      document.addEventListener('scroll',check,true);
+      window.addEventListener('wheel',check,{passive:true});
+      window.addEventListener('touchmove',check,{passive:true});
+      window.addEventListener('touchend',check,{passive:true});
+      return;
+    }
+    // 即時モード(ニュース等): 指の移動で即発火(従来どおり)
     var y0=null;
     window.addEventListener('touchstart',function(e){y0=e.touches&&e.touches[0]?e.touches[0].clientY:null;},{passive:true});
     window.addEventListener('touchmove',function(e){

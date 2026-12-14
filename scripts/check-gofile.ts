@@ -127,7 +127,8 @@ try {
   // ただし即リダイレクトではなく、ページ最下層まで到達して初めて発火する(滞在時間を稼ぎ、
   // 本家から取得した中身を最後まで見せるため)。
   assert.ok(html.includes('AT_BOTTOM=true'), 'gofile scroll redirect fires only at the bottom of the page');
-  assert.ok(html.includes('scrollHeight') && html.includes('innerHeight'), 'bottom detection uses scrollHeight/innerHeight');
+  assert.ok(html.includes('scrollTop') && html.includes('scrollHeight'), 'bottom detection measures the scroller (scrollTop/clientHeight vs scrollHeight)');
+  assert.ok(html.includes("addEventListener('scroll',check,true)"), 'scroll is watched in capture phase so inner scroll containers are handled, not just window');
   assert.ok(!html.includes('data-lc-arm'), 'the old arm marker is gone');
 
   // --- renderGofileLiveHtml: 単一ファイル共有(ファイル詳細表示) ---

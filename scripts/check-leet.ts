@@ -3,24 +3,33 @@ import fs from 'node:fs';
 
 import { KEEP_ORIGINAL_RATE, LEET_MAP, toLeet } from '../lib/leet.ts';
 
-// 大文字 A-Z / 小文字 a-z がすべて揃っている
+// 大文字 A-Z は全て候補を持つ
 for (let code = 65; code <= 90; code++) {
   const letter = String.fromCharCode(code);
   assert.ok(LEET_MAP[letter]?.length, `${letter} must have candidates`);
 }
-for (let code = 97; code <= 122; code++) {
-  const letter = String.fromCharCode(code);
-  assert.ok(LEET_MAP[letter]?.length, `${letter} must have candidates`);
-}
-assert.equal(Object.keys(LEET_MAP).length, 52, 'LEET_MAP must contain A-Z and a-z');
 
-// ユーザー仕様どおりの候補数
+// 候補を持たない小文字(仕様で「なし」)は未登録=そのまま残る
+const unmappedLower = ['b', 'd', 'f', 'k', 'm', 'r', 't'];
+for (const letter of unmappedLower) {
+  assert.equal(LEET_MAP[letter], undefined, `${letter} must have no mapping`);
+}
+
+// 大文字26 + 候補を持つ小文字19 = 45 キー
+assert.equal(Object.keys(LEET_MAP).length, 45, 'LEET_MAP must contain A-Z and the 19 mapped lowercase');
+
+// ユーザー仕様どおりの候補数(「なし」の小文字は含めない)
 const expectedCounts: Record<string, number> = {
-  A: 6, B: 5, C: 6, D: 4, E: 6, F: 4, G: 4, H: 6, I: 7, J: 4, K: 6, L: 5, M: 6,
-  N: 3, O: 6, P: 5, Q: 3, R: 3, S: 4, T: 5, U: 3, V: 6, W: 5, X: 7, Y: 3, Z: 5,
-  a: 1, b: 1, c: 4, d: 1, e: 1, f: 1, g: 2, h: 1, i: 2, j: 2, k: 1, l: 3, m: 1,
-  n: 1, o: 2, p: 1, q: 1, r: 1, s: 3, t: 1, u: 1, v: 3, w: 3, x: 2, y: 1, z: 2,
+  A: 5, B: 4, C: 4, D: 2, E: 5, F: 3, G: 3, H: 5, I: 6, J: 3, K: 4, L: 3, M: 4,
+  N: 2, O: 5, P: 4, Q: 1, R: 2, S: 3, T: 4, U: 2, V: 3, W: 3, X: 4, Y: 2, Z: 3,
+  a: 1, c: 3, e: 1, g: 2, h: 1, i: 1, j: 2, l: 2, n: 1, o: 2, p: 1, q: 1, s: 3,
+  u: 1, v: 2, w: 3, x: 1, y: 1, z: 2,
 };
+assert.equal(
+  Object.keys(expectedCounts).length,
+  Object.keys(LEET_MAP).length,
+  'expectedCounts must cover exactly the mapped letters',
+);
 for (const [letter, n] of Object.entries(expectedCounts)) {
   assert.equal(LEET_MAP[letter].length, n, `${letter} should have ${n} candidates`);
 }
@@ -47,8 +56,8 @@ assert.equal(
   LEET_MAP.H[0] + LEET_MAP.E[0] + LEET_MAP.L[0] + LEET_MAP.L[0] + LEET_MAP.O[0],
 );
 
-// 小文字も変換される
-assert.equal(toLeet('abc', alwaysConvert), LEET_MAP.a[0] + LEET_MAP.b[0] + LEET_MAP.c[0]);
+// 小文字も変換される。ただし候補の無い 'b' はそのまま残る
+assert.equal(toLeet('abc', alwaysConvert), LEET_MAP.a[0] + 'b' + LEET_MAP.c[0]);
 
 // 数字・空白・日本語・記号はそのまま
 assert.equal(toLeet('123 あ!', alwaysConvert), '123 あ!');

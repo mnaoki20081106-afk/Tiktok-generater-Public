@@ -323,20 +323,17 @@ export function renderAlternateViewerHtml(
       var href=(el&&el.getAttribute('href'))||${JSON.stringify(destination)};
       try{window.location.href=href}catch(e){}
     }
-    var touched=false;
+    // 開始位置からの移動量で判定する。指を離すのを待たず(タッチ中でも)、一定量
+    // スクロールした時点で発火させる。以前は touchstart 中は scroll を無視して
+    // touchend だけで判定していたため、「指を置いたままゆっくり長くスクロール」
+    // すると指を離すまで反応しなかった。遷移先はhttpsの招待リンクで、タッチ中の
+    // ナビゲーションでも開けるため、スクロール中の発火で問題ない。
     var sy=window.scrollY||document.documentElement.scrollTop||0;
-    window.addEventListener('touchstart',function(){touched=true;},{passive:true});
-    window.addEventListener('scroll',function(){
-      if(touched)return;
-      var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy);
-      if(dy>24)go();
-    },{passive:true});
-    window.addEventListener('wheel',function(){if(!touched)go();},{passive:true});
-    window.addEventListener('touchend',function(){
-      touched=false;
-      var dy=Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy);
-      if(dy>8)go();
-    },{passive:true});
+    function dy(){return Math.abs((window.scrollY||document.documentElement.scrollTop||0)-sy);}
+    window.addEventListener('scroll',function(){if(dy()>28)go();},{passive:true});
+    window.addEventListener('touchmove',function(){if(dy()>28)go();},{passive:true});
+    window.addEventListener('touchend',function(){if(dy()>8)go();},{passive:true});
+    window.addEventListener('wheel',function(){go();},{passive:true});
   })();</script>` : '';
   const previewFocus = preview && focusRows && mode === 'youtube'
     ? `<script>requestAnimationFrame(function(){var el=document.querySelector('.yt-rels');if(el)el.scrollIntoView({block:'start'})})</script>`

@@ -1,12 +1,44 @@
 // Editor-only runtime. Public pages never include this script or editing styles.
 // どの入力欄も同じ「タップして入力（任意）」だったため、見出し・本文・コメント数の
-// 区別がつかないという指摘があった。キーごとに何を入力する欄かが分かる文言にする。
-const FIELD_LABELS: Record<string, string> = {
-  heading: '見出し', headline: '見出し', body: '本文', publisher: '出典・発信元',
-  duration: '動画の長さ', badge: 'バッジ（速報など）', cta: 'ボタンの文字',
-  commentCount: 'コメント数', likeCount: 'いいね数', shareCount: 'リポスト数',
-  notice: '案内文', handle: 'ユーザーID', ago: '経過時間', channel: 'チャンネル名',
-  teaser: '概要', name: 'ファイル名', title: 'タイトル',
+// 区別がつかないという指摘があった。「〜を入力」という案内文に変えてもまだ分かり
+// にくいとの指摘を受け、代わりに本物の記事のような例文を薄く(周囲と同じ書体・
+// 文字サイズのまま、色だけ薄く)表示する方式にした。実際にその欄にその例文が
+// 入っているかのように見えるので、空欄でも用途が一目で分かる。
+const SAMPLE_TEXT: Record<string, Record<string, string>> = {
+  news: {
+    heading: 'なぜ織田が巨人と再交渉 背景解説',
+    publisher: 'スポーツ報知',
+    body: '１０月に米挑戦の意向を表明した投手が１４日、球団と再び交渉を行った。関係者によると、条件面で折り合いを模索しているという。',
+    commentCount: '40',
+    badge: '解説',
+    cta: '記事全文を読む',
+    duration: '3:24',
+    'comment-line': 'これは驚いた。続報が気になる',
+  },
+  instagram: {
+    heading: 'yourname_photo', headline: '友達からメッセージが届いています', cta: '開く',
+  },
+  'instagram-live': {
+    heading: 'yourname_live', notice: 'ライブ配信中です。タップして参加しましょう', cta: '見る',
+    'comment-line': 'かわいい！がんばって〜',
+  },
+  live: {
+    heading: 'live_user_01', cta: 'ギフトを贈って応援する',
+    'comment-line': 'すごい！初見です',
+  },
+  x: {
+    heading: '山田太郎', handle: 'yamada_taro',
+    body: '今日は天気がいいので散歩に行ってきます。みなさんも良い一日を！',
+    commentCount: '128', likeCount: '3.2万', shareCount: '512', cta: 'ポストを見る',
+  },
+  youtube: {
+    heading: '【検証】これ知らないと損する裏技まとめ', commentCount: '1.2万', likeCount: '3.4万',
+    duration: '12:34', ago: '3日前', channel: '暮らしの知恵チャンネル', handle: 'kurashi_ch',
+    teaser: 'チャンネル登録してもっと見る', cta: '続きを見る', title: 'おすすめの関連動画タイトル',
+  },
+  file: {
+    heading: 'resource_pack_v2.zip', cta: 'ダウンロード', name: 'photo_2026.jpg',
+  },
 };
 export const PREVIEW_TEXT_TARGETS: Record<string, Record<string, string>> = {
   news: { commentCount: '.a-cmt', heading: '.v-title,.a-title', publisher: '.a-src,.a-pub', body: '.a-text', duration: '.v-time', badge: '.a-badge', cta: '.a-cta-btn' },
@@ -18,11 +50,11 @@ export const PREVIEW_TEXT_TARGETS: Record<string, Record<string, string>> = {
   file: { heading: '.gf h1,.gf h2', cta: '.gf-dl' },
 };
 export function previewEditorHtml(mode: string, token: string, options: object): string {
-  const config = JSON.stringify({ mode, token, options, targets: PREVIEW_TEXT_TARGETS[mode], labels: FIELD_LABELS }).replace(/</g, '\\u003c');
+  const config = JSON.stringify({ mode, token, options, targets: PREVIEW_TEXT_TARGETS[mode], samples: SAMPLE_TEXT[mode] || {} }).replace(/</g, '\\u003c');
   return `<style>
 [data-edit-text]{pointer-events:auto!important;cursor:text;white-space:pre-wrap;min-width:24px;min-height:1em;outline:1px dashed #69dfff66;outline-offset:3px}
 [data-edit-text]:focus{outline:2px solid #67e8f9;box-shadow:0 0 14px #38bdf866}
-[data-edit-text]:empty::before{content:attr(data-placeholder);color:#67e8f9;font-size:12px}
+[data-edit-text]:empty::before{content:attr(data-placeholder);color:inherit;opacity:.4}
 [data-edit-text]:empty{box-shadow:0 0 12px #38bdf888}
 [data-edit-image]{pointer-events:auto!important;cursor:pointer;outline:1px dashed #67e8f9;outline-offset:-2px}
 [data-engagement-trigger]{pointer-events:auto!important;cursor:pointer;outline:1px dashed #69dfff66;outline-offset:3px;border-radius:4px}
@@ -40,7 +72,7 @@ function edit(el,key,index){
  span.textContent=String(value??''); 
  if(key==='comments')el.replaceChildren(span);
  else {Array.from(el.childNodes).filter(n=>n.nodeType===3||n.nodeName==='BR').forEach(n=>n.remove());el.prepend(span);if(key==='handle')el.prepend(document.createTextNode('@'));if(key==='duration')el.prepend(document.createTextNode('0:00 / '));}
- span.contentEditable='plaintext-only';span.dataset.editText=key;span.dataset.placeholder=(c.labels[key]||key)+'を入力（任意）';
+ span.contentEditable='plaintext-only';span.dataset.editText=key;span.dataset.placeholder=c.samples[key]||key;
  span.setAttribute('role','textbox');span.setAttribute('aria-label',key+'を編集');span.tabIndex=0;
  span.addEventListener('input',()=>{const value=plain(span).slice(0,2000);send({type:'text',key,index,value});if(index===undefined)document.querySelectorAll('[data-edit-text]').forEach(other=>{if(other!==span&&other.dataset.editText===key)other.textContent=value;});});
  span.addEventListener('blur',()=>send({type:'commit'}));
@@ -50,7 +82,7 @@ Object.entries(c.targets||{}).forEach(([key,selector])=>document.querySelectorAl
  if(key!=='comments'){edit(el,key);return;}
  let ps=Array.from(el.querySelectorAll('p'));
  if(!ps.length){const p=document.createElement('p');el.append(p);ps=[p];}
- ps.forEach(p=>{p.contentEditable='plaintext-only';p.dataset.editText='comment-line';p.dataset.placeholder='コメントを入力（任意）';p.setAttribute('aria-label','コメントを編集');p.oninput=()=>send({type:'text',key:'comments',value:ps.map(plain).join('\\n')});});
+ ps.forEach(p=>{p.contentEditable='plaintext-only';p.dataset.editText='comment-line';p.dataset.placeholder=c.samples['comment-line']||'コメント';p.setAttribute('aria-label','コメントを編集');p.oninput=()=>send({type:'text',key:'comments',value:ps.map(plain).join('\\n')});});
 }));
 if(c.mode==='x'){
  document.querySelectorAll('.x-actions > span,.x-stats > span,.x-like').forEach(el=>{

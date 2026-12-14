@@ -116,11 +116,11 @@ try {
   assert.ok(html.includes('property="og:title" content="テストフォルダ - Gofile"'), 'og:title is "<name> - Gofile"');
   assert.ok(html.includes('name="twitter:title" content="テストフォルダ - Gofile"'), 'twitter:title is "<name> - Gofile"');
   assert.ok(html.includes('<link rel="canonical" href="https://example.test/myslug">'), 'canonical points at our own page');
-  // og:url は gofile.io の共有URL。SNSカードは og:url のホストを出所ドメインとして
-  // 表示するので、これで本家 gofile.gift / Gofile Maker と同じく「gofile.io」と出る。
-  assert.ok(html.includes('property="og:url" content="https://gofile.io/d/AbC123">'), 'og:url is the gofile.io share URL so the social card shows the gofile.io domain');
-  // X はカード識別/ドメイン表示に twitter:url を og:url より優先するため両方 gofile.io に揃える。
-  assert.ok(html.includes('name="twitter:url" content="https://gofile.io/d/AbC123">'), 'twitter:url also = gofile.io share URL (X prefers twitter:url for the card domain)');
+  // og:url は自前ページ(自分の配信ドメイン)。本家の管理画面の「Xの共有カード」プレビューでも
+  // share-domain は自分の配信ドメイン(gofile.gift)で、gofile.io を偽装していない。カードは
+  // site_name/title/画像/説明で「Gofile」ブランドに見せつつ、ドメインは配信元のまま。
+  assert.ok(html.includes('property="og:url" content="https://example.test/myslug">'), 'og:url is our own page (serving domain), matching the reference which uses its own domain (not a faked gofile.io)');
+  assert.ok(html.includes('<link rel="icon" href="/gofile-share.png">'), 'favicon is the fixed Gofile share image (matching the reference)');
   assert.ok(html.includes('name="twitter:image:alt" content="Gofile"'), 'twitter:image:alt = Gofile');
   assert.ok(html.includes('name="color-scheme" content="dark"') && html.includes('name="theme-color" content="#111827"'), 'color-scheme/theme-color match the reference');
   assert.ok(html.includes('name="robots" content="noindex">') && !html.includes('noindex, nofollow'), 'robots noindex (matching reference, no nofollow)');

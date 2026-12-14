@@ -70,6 +70,29 @@ export async function createSite(fingerprint?: string | null) {
   redirect(`/dashboard/${data.id}`);
 }
 
+/**
+ * ログイン中ユーザーの「標準リダイレクト先」を保存する。
+ * 新規サイト作成時にリダイレクト先URL欄の初期値(グレー表示)として使われるので、
+ * 毎回同じ招待リンクを入力し直す手間をなくせる。空文字なら設定を解除する。
+ */
+export async function setDefaultRedirectUrl(url: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+
+  const trimmed = (url || '').trim();
+  const { error } = await supabase.auth.updateUser({
+    data: { default_redirect_url: trimmed || null },
+  });
+  if (error) {
+    throw new Error('標準リダイレクト先の保存に失敗しました: ' + error.message);
+  }
+
+  revalidatePath('/dashboard');
+}
+
 /** ログイン中ユーザーの端末フィンガープリントを known_fingerprints に記録する */
 export async function recordFingerprint(fingerprint: string) {
   const supabase = await createClient();

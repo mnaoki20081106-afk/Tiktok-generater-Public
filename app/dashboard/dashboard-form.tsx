@@ -63,10 +63,12 @@ export function DashboardForm({
   userId,
   site,
   siteUrlOrigin,
+  defaultRedirectUrl = '',
 }: {
   userId: string;
   site: Site;
   siteUrlOrigin: string;
+  defaultRedirectUrl?: string;
 }) {
   const supabase = createClient();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -134,6 +136,12 @@ export function DashboardForm({
     const iconLabel = $('iconLabel');
     const slugInput = $<HTMLInputElement>('slug');
     const tiktokUrlInput = $<HTMLInputElement>('tiktokUrl');
+    // 「標準リダイレクト先」が設定されていれば、未入力時はこれを使う。
+    // 欄にはグレーのプレースホルダとして初期値を見せ、何が使われるかひと目で分かるようにする。
+    const defaultRedirect = defaultRedirectUrl.trim();
+    if (defaultRedirect) {
+      tiktokUrlInput.placeholder = `標準リダイレクト先: ${defaultRedirect}`;
+    }
     const previewCol = $('previewCol');
     const iconField = $('iconField');
     const ogpTitleInput = $<HTMLInputElement>('ogpTitle');
@@ -1473,7 +1481,7 @@ export function DashboardForm({
       { test: () => !!state.bg, label: '背景画像', el: () => bgArea, when: () => templateMode.value !== 'link-card' },
       { test: () => !!state.ogp, label: 'OGP画像', el: () => ogpLabel },
       { test: () => !!slugInput.value.trim(), label: '公開URL(slug)', el: () => slugInput },
-      { test: () => !!tiktokUrlInput.value.trim(), label: 'TikTok Liteの招待リンク', el: () => tiktokUrlInput },
+      { test: () => !!(tiktokUrlInput.value.trim() || defaultRedirect), label: 'TikTok Liteの招待リンク', el: () => tiktokUrlInput },
       { test: () => !!ogpTitleInput.value.trim(), label: 'OGPタイトル', el: () => ogpTitleInput },
     ];
 
@@ -1554,7 +1562,8 @@ export function DashboardForm({
         /* TikTok Liteの招待リンクは、招待成立を優先してTikTok公式フローをそのまま使う。
            短縮招待URLは加工せず保存し、展開済み招待LPもそのまま保持する。
            旧方式のlite_redirectだけは中の公式招待LPへ戻す。最終的な招待認定はTikTok側の参加条件による。 */
-        let destinationUrl = tiktokUrlInput.value.trim();
+        // 欄が空なら「標準リダイレクト先」を使う(グレー表示のプレースホルダと同じ値)
+        let destinationUrl = tiktokUrlInput.value.trim() || defaultRedirect;
         setStatusMsg({ text: '招待リンクを確認中...' });
         try {
           const built = await generateDestinationUrl(destinationUrl);

@@ -28,6 +28,11 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
   const protocol = host?.startsWith('localhost') ? 'http' : 'https';
   const siteUrlOrigin = `${protocol}://${host}`;
 
+  const defaultRedirectUrl =
+    typeof user.user_metadata?.default_redirect_url === 'string'
+      ? (user.user_metadata.default_redirect_url as string)
+      : '';
+
   return (
     <main className="studio-workspace">
       <div className="mb-6 flex items-start justify-between gap-3">
@@ -48,7 +53,7 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
         </Link>
       </div>
 
-      <DashboardForm userId={user.id} site={site} siteUrlOrigin={siteUrlOrigin} />
+      <DashboardForm userId={user.id} site={site} siteUrlOrigin={siteUrlOrigin} defaultRedirectUrl={defaultRedirectUrl} />
     </main>
   );
 }

@@ -119,6 +119,15 @@ body {
 .workspace-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 24px; margin: 64px 0 24px; }
 .workspace-toolbar h2 { font-size: 17px; font-weight: 500; }
 .workspace-toolbar p { color: #929ba6; font-size: 12px; margin-top: 8px; }
+.default-redirect-setting { margin: 0 0 40px; padding: 20px 22px; border: 1px solid #ffffff14; border-radius: 18px; background: linear-gradient(135deg, #141921, #0f1318); }
+.default-redirect-label { display: block; font-size: 13px; font-weight: 500; color: #d7dee6; }
+.default-redirect-hint { margin-top: 6px; color: #8d97a2; font-size: 11px; line-height: 1.7; }
+.default-redirect-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.default-redirect-input { flex: 1 1 260px; min-width: 0; background: #090d11; border: 1px solid #ffffff20; border-radius: 12px; padding: 11px 13px; color: #e7edf2; font-size: 14px; color-scheme: dark; }
+.default-redirect-input::placeholder { color: #5c6671; }
+.default-redirect-input:focus { outline: none; border-color: #7ddff9aa; }
+.default-redirect-save { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; background: linear-gradient(120deg, #b7eeff, #6ccced); color: #092737; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+.default-redirect-save:disabled { opacity: .45; cursor: default; }
 .workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .workspace-card { min-width: 0; padding: 28px; border: 1px solid #ffffff14; border-radius: 24px; background: linear-gradient(135deg, #171b20, #101216); transition: border-color .2s, transform .2s; }
 .workspace-card:hover { border-color: #9edbf83d; transform: translateY(-3px); }

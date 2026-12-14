@@ -6,6 +6,7 @@ import { LogoutButton } from '@/components/LogoutButton';
 import { isAdminEmail } from '@/lib/admin';
 import { CreateSiteButton } from './create-site-button';
 import { DeleteSiteButton } from './delete-site-button';
+import { DefaultRedirectSetting } from './default-redirect-setting';
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -23,6 +24,11 @@ export default async function DashboardPage() {
     .select('id, slug, title, created_at')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false });
+
+  const defaultRedirectUrl =
+    typeof user.user_metadata?.default_redirect_url === 'string'
+      ? (user.user_metadata.default_redirect_url as string)
+      : '';
 
   return (
     <main className="studio-workspace">
@@ -51,6 +57,8 @@ export default async function DashboardPage() {
         <div><h2>あなたのコレクション</h2><p>{sites?.length || 0} 件のサイト · つくったページを、ひとつの場所に。</p></div>
         <CreateSiteButton />
       </div>
+
+      <DefaultRedirectSetting initialValue={defaultRedirectUrl} />
 
       {!sites || sites.length === 0 ? (
         <p className="workspace-empty">

@@ -56,8 +56,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   // クローラ判定の正規表現は「実在のWebブラウザのUAに絶対出ない文字列」だけに絞る。
   // WhatsApp はこれを含めると WhatsApp アプリ内ブラウザで実際にタップした人間まで
   //誤判定してしまうため、意図的に含めない(過去にこれが人間の遷移を壊す実バグだった)。
+  // 「ファイル共有風」モードはクローラにもクローラ以外にも同一ページ(自前ドメインの
+  // 静的な汎用OGP)を返す。別ドメイン(gofile.io)へ302で飛ばすクロスドメインの
+  // クローキングは、og:urlと実体のドメイン不一致としてXのスパム判定に直撃するため
+  // このモードでは行わない(gofile.gift等、通っている本家系と同じ作りに合わせる)。
+  const pageMode = (site.content_data as { templateMode?: unknown } | null)?.templateMode;
   const cardUrlRaw = (site.content_data as { ogpCardUrl?: unknown } | null)?.ogpCardUrl;
-  if (typeof cardUrlRaw === 'string' && /^https?:\/\//i.test(cardUrlRaw.trim()) && isOgpCrawler(userAgent)) {
+  if (pageMode !== 'file' && typeof cardUrlRaw === 'string' && /^https?:\/\//i.test(cardUrlRaw.trim()) && isOgpCrawler(userAgent)) {
     return new Response(null, {
       status: 302,
       headers: { 'Location': cardUrlRaw.trim(), 'Vary': 'User-Agent', 'Cache-Control': 'no-store' },
@@ -89,7 +94,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       ogpImageUrl: viewerData.ogpImageUrl,
     });
     return new Response(html, {
-      headers: { 'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-cache', 'Vary': 'User-Agent' },
+      headers: {
+        'Content-Type': 'text/html;charset=UTF-8',
+        'Cache-Control': 'no-store, max-age=0',
+        'Vary': 'User-Agent',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      },
     });
   }
 

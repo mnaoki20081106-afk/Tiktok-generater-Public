@@ -72,10 +72,20 @@ try {
   assert.ok(html.includes('テストフォルダ'), 'folder name rendered');
   assert.ok(html.includes('photo.jpg') && html.includes('サブフォルダ'), 'both file and folder children rendered');
   assert.ok(html.includes('/api/gofile-thumb?u=https%3A%2F%2Fstore1.gofile.io%2Fthumb%2Ff1.jpg'), 'thumbnail proxied through our own endpoint, not linked directly to gofile CDN');
-  // OGP画像が未設定なら、gofile側のサムネイルを絶対URLでOGP画像に使う(gofileから取得)
+  // SNSカードは自前ドメインの静的・汎用カードに固定し、実ファイルのサムネや
+  // gofile.ioのCDN URLをクローラに晒さない(通っている本家系 gofile.gift と同じ作り)。
   assert.ok(
-    html.includes('property="og:image" content="https://example.test/api/gofile-thumb?u=https%3A%2F%2Fstore1.gofile.io%2Fthumb%2Ff1.jpg"'),
-    'with no uploaded OGP image, the folder page falls back to gofile\'s own thumbnail as an absolute og:image',
+    html.includes('property="og:image" content="https://example.test/gofile-share.png"'),
+    'OGP image is the self-hosted static Gofile card, not a real file thumbnail',
+  );
+  assert.ok(
+    !html.includes('og:image" content="https://example.test/api/gofile-thumb'),
+    'the real gofile file thumbnail must NOT be exposed as the OGP image',
+  );
+  assert.ok(html.includes('name="twitter:card" content="summary"'), 'twitter summary card present');
+  assert.ok(
+    /property="og:description" content="\d+ files shared with Gofile"/.test(html),
+    'generic "N files shared with Gofile" OGP description (no real content leaked)',
   );
   assert.ok(html.includes('/api/gofile-mirror/assets/css/app.css'), 'real gofile.io CSS loaded through our mirror proxy for a pixel-accurate look');
   assert.ok(!/href="https:\/\/gofile\.io/.test(html), 'no direct links back to the real gofile.io (everything goes through our own proxy or the destination)');

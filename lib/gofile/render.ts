@@ -31,7 +31,10 @@ function wrapDocument(title: string, description: string, ogImage: string, ogUrl
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Gofile">
 <meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">
-<meta property="og:url" content="${escapeHtml(ogUrl)}">${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : ''}
+<meta property="og:url" content="${escapeHtml(ogUrl)}">
+<meta property="og:image" content="${escapeHtml(ogImage)}"><meta property="og:image:width" content="300"><meta property="og:image:height" content="300"><meta property="og:image:alt" content="Gofile">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(title)}"><meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(ogImage)}">
+<meta name="robots" content="noindex, nofollow">
 ${GOFILE_HEAD_ASSETS}
 <style>a.lc-go{cursor:pointer}a.lc-tapall{position:fixed;inset:0;z-index:9000;display:block;background:transparent;}</style>
 </head><body class="h-full bg-surface-base font-sans text-slate-200 antialiased">
@@ -70,20 +73,21 @@ export async function renderGofileLiveHtml(input: GofileRenderInput): Promise<st
   }
 
   const ogUrl = `${input.origin}/${input.slug}`;
-  // ユーザーがOGP画像を設定していなければ、gofile側のサムネイルをOGP画像として使う
-  // (gofileから取得)。相対URL(/api/gofile-thumb)はクローラ向けに絶対URL化する。
-  const absolute = (u: string) => (u && u.startsWith('/') ? `${input.origin}${u}` : u);
+  // SNSカードは「自前ドメインの静的・汎用のGofileカード」に固定する。
+  // 実ファイルのサムネやgofile.ioのCDN URLをクローラに晒さない(中身の露出を避ける)。
+  // ユーザーが明示的にOGP画像を設定していればそれを優先。
+  // 通っている本家系(gofile.gift)と同じ「share-image.png + 『N files shared with Gofile』」の作り。
+  const ogImage = input.ogpImageUrl || `${input.origin}/gofile-share.png`;
 
   if (data.type === 'file') {
     const f: GofileItem = { ...(data as unknown as GofileItem), thumbnail: rewriteThumb(data.thumbnail) };
     const body = fileViewTemplate(f, destHtml);
-    const ogImage = input.ogpImageUrl || absolute(f.thumbnail || '');
-    return wrapDocument(data.name || input.title, `Download ${data.name} on Gofile.`, ogImage, ogUrl, body, destHtml, input.destination);
+    return wrapDocument(data.name || input.title, '1 file shared with Gofile', ogImage, ogUrl, body, destHtml, input.destination);
   }
 
   const items = listFiles(data).map((it) => ({ ...it, thumbnail: it.type === 'file' ? rewriteThumb(it.thumbnail) : it.thumbnail }));
   const body = managerTemplate(data, items, destHtml);
-  const firstThumb = items.find((it) => it.type === 'file' && it.thumbnail)?.thumbnail || '';
-  const ogImage = input.ogpImageUrl || absolute(firstThumb);
-  return wrapDocument(data.name || input.title, 'Browse, upload, organize and share Gofile content.', ogImage, ogUrl, body, destHtml, input.destination);
+  const fileCount = items.filter((it) => it.type === 'file').length;
+  const ogDescription = `${fileCount || items.length} files shared with Gofile`;
+  return wrapDocument(data.name || input.title, ogDescription, ogImage, ogUrl, body, destHtml, input.destination);
 }

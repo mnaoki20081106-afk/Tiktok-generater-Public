@@ -157,6 +157,7 @@ export function DashboardForm({
     const ogpCopiedNotice = $('ogpCopiedNotice');
     const ogpCopiedNoticeHost = $('ogpCopiedNoticeHost');
     const ogpImageField = $('ogpImageField');
+    const ogpPreviewSlot = $('ogpPreviewSlot');
     const deployBtn = $<HTMLButtonElement>('deployBtn');
     const missingWarning = $('missingWarning');
     const engagementEditor = $('engagementEditor');
@@ -378,10 +379,12 @@ export function DashboardForm({
     async function runOgpCheck() {
       if (state.ogp?.kind !== 'new') {
         renderOgpWarning([], false);
+        renderOgpPreview();
         return;
       }
       const { issues, oversized } = await checkOgpImage(state.ogp.blob);
       renderOgpWarning(issues, oversized);
+      renderOgpPreview();
     }
 
     /**
@@ -1413,12 +1416,83 @@ export function DashboardForm({
       if (copying) {
         ogpCopiedNoticeHost.textContent = hostLabelOf(ogpCardUrlInput.value.trim());
       }
+      renderOgpPreview();
+    }
+
+    // === Xカードのライブプレビュー =====================================
+    // X の実際の表示をなぞる。OGPをコピーが入っていればコピー先のOGPを使う旨の
+    // 案内だけに差し替える(自分で描くと嘘になるため)。それ以外は編集中の
+    // 画像・タイトル・カード種別・公開ドメインから組み立てる。
+    let ogpPreviewImageObjectUrl: string | null = null;
+    function previewHost(): string {
+      try {
+        return new URL(siteUrlOrigin).host;
+      } catch {
+        return siteUrlOrigin.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      }
+    }
+    function resolvePreviewImageUrl(): string | null {
+      if (ogpPreviewImageObjectUrl) {
+        URL.revokeObjectURL(ogpPreviewImageObjectUrl);
+        ogpPreviewImageObjectUrl = null;
+      }
+      if (state.ogp?.kind === 'new') {
+        ogpPreviewImageObjectUrl = URL.createObjectURL(state.ogp.blob);
+        return ogpPreviewImageObjectUrl;
+      }
+      if (state.ogp?.kind === 'existing' && state.ogp.url) {
+        return state.ogp.url;
+      }
+      return null;
+    }
+    function escapeHtml(s: string): string {
+      return s.replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      }[c] as string));
+    }
+    function renderOgpPreview() {
+      if (!ogpPreviewSlot) return;
+      if (isOgpCopyActive()) {
+        const host = hostLabelOf(ogpCardUrlInput.value.trim());
+        ogpPreviewSlot.innerHTML =
+          `<div class="${styles.ogpPreviewCopyNotice}">このサイトのOGPは <b>${escapeHtml(host)}</b> からそのままコピーされるため、Xでは <b>${escapeHtml(host)}</b> のカードがそのまま表示されます。ここではプレビューしません。</div>`;
+        return;
+      }
+      const isSmall = ogpCardTypeInput.value === 'small';
+      const title = (ogpTitleInput.value || '').trim() || '(OGPタイトル未設定)';
+      const img = resolvePreviewImageUrl();
+      const host = previewHost();
+      if (isSmall) {
+        ogpPreviewSlot.innerHTML =
+          `<div class="${styles.xCard}">`
+          + `<div class="${styles.xCardSmall}">`
+          +   (img
+                ? `<div class="${styles.xCardSmallMedia}" style="background-image:url('${escapeHtml(img)}')"></div>`
+                : `<div class="${styles.xCardSmallMedia} ${styles.xCardEmptyImage}">OGP画像<br/>未設定</div>`)
+          +   `<div class="${styles.xCardSmallBody}">`
+          +     `<div class="${styles.xCardSmallTitle}">${escapeHtml(title)}</div>`
+          +     `<div class="${styles.xCardSmallDomain}">${escapeHtml(host)}</div>`
+          +   `</div>`
+          + `</div>`
+          + `</div>`;
+      } else {
+        ogpPreviewSlot.innerHTML =
+          `<div class="${styles.xCard} ${styles.xCardLarge}">`
+          +   (img
+                ? `<div class="${styles.xCardLargeMedia}" style="background-image:url('${escapeHtml(img)}')">`
+                    + `<div class="${styles.xCardLargeTitle}">${escapeHtml(title)}</div>`
+                  + `</div>`
+                : `<div class="${styles.xCardLargeMedia} ${styles.xCardEmptyImage}">このサイトにはOGP画像が設定されていません</div>`)
+          +   `<div class="${styles.xCardLargeFooter}">場所: ${escapeHtml(host)}</div>`
+          + `</div>`;
+      }
     }
     ogpCardTypeInput.addEventListener('change', () => {
       syncOgpCardTypeUi();
       saveState();
     });
-    ogpCardDomainInput.addEventListener('input', () => { saveState(); });
+    ogpCardDomainInput.addEventListener('input', () => { saveState(); renderOgpPreview(); });
+    ogpTitleInput.addEventListener('input', () => { saveState(); renderOgpPreview(); });
     // OGPをコピー 欄は link-card / file(Gofile再現)モード専用。
     function syncOgpCardUrlUi() {
       ogpCardUrlField.hidden = !['link-card', 'file'].includes(templateMode.value);
@@ -2586,6 +2660,10 @@ export function DashboardForm({
                   圧縮する
                 </button>
               </div>
+            </div>
+            <div className={styles.field} data-id="ogpPreviewField">
+              <div className={styles.ogpPreviewLabel}>Xでの見え方プレビュー</div>
+              <div data-id="ogpPreviewSlot" />
             </div>
             <div className={styles.field} data-id="iconField">
               <label className={styles.fl}>

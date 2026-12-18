@@ -1130,6 +1130,109 @@
   border-color: #fe2c55;
   color: #fe2c55;
 }
+/* X (Twitter) の実際のカード見た目をそのままなぞったプレビュー。
+    上: 入力中の値がライブで反映される。下: ドメイン行は X が実URLから出す "場所: <host>" を再現。*/
+.ogpPreviewLabel {
+  font-size: 11px;
+  color: #929eab;
+  letter-spacing: .04em;
+  margin: 0 0 6px 2px;
+}
+.xCard {
+  display: block;
+  background: #000;
+  color: #e7e9ea;
+  border: 1px solid #2f3336;
+  border-radius: 16px;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+.xCardLarge {
+  position: relative;
+}
+.xCardLargeMedia {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.91 / 1;
+  background: #16181c;
+  background-size: cover;
+  background-position: center;
+}
+.xCardLargeTitle {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, .72);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.35;
+  border-radius: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 20px);
+  width: fit-content;
+}
+.xCardLargeFooter {
+  padding: 8px 12px 10px;
+  font-size: 13px;
+  color: #71767b;
+}
+.xCardSmall {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  min-height: 128px;
+}
+.xCardSmallMedia {
+  background: #16181c;
+  background-size: cover;
+  background-position: center;
+  border-right: 1px solid #2f3336;
+}
+.xCardSmallBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.xCardSmallTitle {
+  font-size: 15px;
+  line-height: 1.3;
+  color: #e7e9ea;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.xCardSmallDomain {
+  font-size: 13px;
+  color: #71767b;
+}
+.xCardEmptyImage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #71767b;
+  font-size: 12px;
+  text-align: center;
+  padding: 10px;
+}
+.ogpPreviewCopyNotice {
+  padding: 14px 16px;
+  border: 1px dashed rgba(143, 227, 192, .35);
+  border-radius: 12px;
+  background: rgba(143, 227, 192, .06);
+  color: #cde7db;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ogpPreviewCopyNotice b { color: #8fe3c0; }
 .card input.missing {
   border-color: #fe2c55;
 }

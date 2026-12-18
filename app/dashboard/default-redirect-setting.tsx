@@ -9,7 +9,7 @@ import { setDefaultRedirectUrl } from './actions';
  * ここに入れたURLが、新規サイト作成時のリダイレクト先URL欄の初期値(グレー表示)、
  * および既存サイトで tiktokUrl が空の時の実行時フォールバックになる。
  *
- * ✅ ワンクリック化: チェック時、TikTok Lite の公式短縮招待リンクを
+ * ワンクリック化: チェック時、TikTok Lite の公式短縮招待リンクを
  * サーバー側で LP→launch→OneLink まで圧縮して保存する。X 等からタップ一発で
  * ストアまで行けるので中継LPの離脱を減らせる。
  */
@@ -113,7 +113,7 @@ export function DefaultRedirectSetting({
           disabled={!canOneClick}
         />
         <span>
-          ✅ ワンクリック化
+          ワンクリック化
           <span style={{ marginLeft: 6, color: 'rgba(148,163,184,.65)', fontSize: 12 }}>
             {canOneClick
               ? '(招待LPを省略して AppsFlyer OneLink → ストアに直行させる)'

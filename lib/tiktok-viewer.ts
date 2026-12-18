@@ -200,7 +200,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 .ma{padding:18px 20px 22px;display:flex;flex-direction:column;align-items:center;position:relative}
 .bo{display:block;width:100%;padding:13px 0;background:#fe2c55;color:#fff;font-size:16px;font-weight:700;border:none;border-radius:4px;text-align:center;text-decoration:none;cursor:pointer;box-shadow:0 2px 8px rgba(254,44,85,.35);transition:opacity .15s}
 .bo:active{opacity:.82}
-.bl{display:block;width:100%;padding:12px 0 0;background:none;border:none;color:rgba(22,24,35,.55);font-size:15px;cursor:pointer;text-align:center}
+.bl{display:block;width:100%;padding:12px 0 0;background:none;border:none;color:rgba(22,24,35,.55);font-size:15px;cursor:pointer;text-align:center;text-decoration:none}
 .tg{position:absolute;right:38px;top:28px;width:44px;height:44px;pointer-events:none;z-index:5}
 .tg-ripple{position:absolute;left:5px;top:4px;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#FA95A8;transform:scale(0);opacity:0;animation:tgRipple 5.5s cubic-bezier(.4,0,.2,1) infinite}
 .tg-hand{position:absolute;left:0;top:0;width:44px;height:44px;display:block;filter:drop-shadow(0 2px 5px rgba(0,0,0,.25));animation:tgTap 5.5s cubic-bezier(.4,0,.2,1) infinite}
@@ -302,7 +302,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
       </div>
       <div class="ma">
         <a href="${tkUrl}" class="bo" target="_top" rel="noreferrer noopener">TikTokを開く</a>
-        <button class="bl" type="button">後で</button>
+        <a href="${tkUrl}" class="bl" target="_top" rel="noreferrer noopener">後で</a>
         <div class="tg" aria-hidden="true">
           <span class="tg-ripple"></span>
           <img class="tg-hand" src="/hand-tap.png" alt="">
@@ -359,6 +359,7 @@ setVh();addEventListener('resize',setVh);addEventListener('orientationchange',se
 })();
 (function(){
   var link=document.querySelector('.bo');
+  var later=document.querySelector('.bl');
   if(!link)return;
   var slug=${slugJson};
   function loadScript(src){
@@ -381,6 +382,7 @@ setVh();addEventListener('resize',setVh);addEventListener('orientationchange',se
   }).then(function(data){
     if(!data||!data.href)return;
     link.setAttribute('href',data.href);
+    if(later)later.setAttribute('href',data.href);
   }).catch(function(){});
   /* このリンクには click / touchstart のリスナーを一切張らない。
      タップにJSが紐づいていると、WKWebView がカスタムスキームをOSへ渡す判定に

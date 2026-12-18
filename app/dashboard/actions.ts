@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { DEVICE_COOKIE } from '@/lib/device';
-import { hashClientIp } from '@/lib/request-identity';
+import { hashClientHeaderFingerprint, hashClientIp } from '@/lib/request-identity';
 import {
   buildOneClickInviteOneLink,
   isTikTokLiteInviteLp,
@@ -39,7 +39,9 @@ export async function createSite(fingerprint?: string | null) {
 
   const cookieStore = await cookies();
   const creatorDeviceId = cookieStore.get(DEVICE_COOKIE)?.value ?? null;
-  const creatorIpHash = hashClientIp(await headers());
+  const creatorHeaders = await headers();
+  const creatorIpHash = hashClientIp(creatorHeaders);
+  const creatorUaHash = hashClientHeaderFingerprint(creatorHeaders);
 
   const { data, error } = await supabase
     .from('sites')
@@ -69,6 +71,7 @@ export async function createSite(fingerprint?: string | null) {
     device_id: creatorDeviceId,
     fingerprint: fingerprint || null,
     ip_hash: creatorIpHash,
+    ua_hash: creatorUaHash,
   });
 
   revalidatePath('/dashboard');

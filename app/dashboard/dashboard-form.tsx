@@ -152,6 +152,10 @@ export function DashboardForm({
     const ogpCardPresetField = $('ogpCardPresetField');
     const ogpCardUrlInput = $<HTMLInputElement>('ogpCardUrl');
     const ogpCardUrlField = $('ogpCardUrlField');
+    const ogpCardTypeField = $('ogpCardTypeField');
+    const ogpTitleField = $('ogpTitleField');
+    const ogpCopiedNotice = $('ogpCopiedNotice');
+    const ogpCopiedNoticeHost = $('ogpCopiedNoticeHost');
     const ogpImageField = $('ogpImageField');
     const deployBtn = $<HTMLButtonElement>('deployBtn');
     const missingWarning = $('missingWarning');
@@ -995,7 +999,7 @@ export function DashboardForm({
               ogpLabel.classList.add(styles.selected);
               runOgpCheck();
             }
-            // カード用URL(Xなどクローラだけに見せる302先)が未設定なら、実際に共有されている
+            // OGPをコピー(Xなどクローラだけに見せる302先)が未設定なら、実際に共有されている
             // (中身がどんなファイルか分からない)gofile.io/d/<code>ではなく、安全な
             // gofile.io のトップページをデフォルトにする。中身次第でアカウント凍結等の
             // リスクがある共有ページそのものをクローラに見せないため。
@@ -1381,23 +1385,46 @@ export function DashboardForm({
       tiktok:    { file: '/ogp-presets/tiktok.webp',    mime: 'image/webp', domain: 'TikTok',    title: 'TikTok',    cardUrl: 'https://www.tiktok.com/@tiktok' },
       youtube:   { file: '/ogp-presets/youtube.webp',   mime: 'image/webp', domain: 'YouTube',   title: 'YouTube',   cardUrl: 'https://www.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ' },
     };
+    // OGPをコピー(別サイトの OGP を SNS クローラだけに 302 で見せる)に URL を
+     // 入れると、このサイト自身の OGP カード表示・タイトル・画像・ブランド名は
+     // クローラから見えなくなる(クローラは常に別サイト側の OGP を使う)。
+     // 入力したのに下の設定欄が残っていると「両方効くのでは?」と誤解を招くため、
+     // URL が入っている間は下の OGP 設定フォームを丸ごと隠し、どこから OGP を
+     // 取ってくるかを 1 行で明示する。
+    function hostLabelOf(raw: string): string {
+      try {
+        return new URL(raw).host;
+      } catch {
+        return raw;
+      }
+    }
+    function isOgpCopyActive(): boolean {
+      return !ogpCardUrlField.hidden && !!ogpCardUrlInput.value.trim();
+    }
     function syncOgpCardTypeUi() {
       const isSmall = ogpCardTypeInput.value === 'small';
-      ogpCardDomainField.hidden = !isSmall;
-      ogpCardPresetField.hidden = !isSmall;
-      // どちらのモードでも画像は必須(大きいカードはそのまま表示、小さいカードは左のサムネに使う)
-      ogpImageField.hidden = false;
+      const copying = isOgpCopyActive();
+      ogpCardDomainField.hidden = copying || !isSmall;
+      ogpCardPresetField.hidden = copying || !isSmall;
+      ogpImageField.hidden = copying;
+      ogpCardTypeField.hidden = copying;
+      ogpTitleField.hidden = copying;
+      ogpCopiedNotice.hidden = !copying;
+      if (copying) {
+        ogpCopiedNoticeHost.textContent = hostLabelOf(ogpCardUrlInput.value.trim());
+      }
     }
     ogpCardTypeInput.addEventListener('change', () => {
       syncOgpCardTypeUi();
       saveState();
     });
     ogpCardDomainInput.addEventListener('input', () => { saveState(); });
-    // カード用 URL 欄は link-card / file(Gofile再現)モード専用。
+    // OGPをコピー 欄は link-card / file(Gofile再現)モード専用。
     function syncOgpCardUrlUi() {
       ogpCardUrlField.hidden = !['link-card', 'file'].includes(templateMode.value);
+      syncOgpCardTypeUi();
     }
-    ogpCardUrlInput.addEventListener('input', () => { saveState(); });
+    ogpCardUrlInput.addEventListener('input', () => { syncOgpCardTypeUi(); saveState(); });
     // ===== 小さいカードのテンプレート (Instagram / TikTok / YouTube) =====
     async function applyOgpPreset(key: string) {
       const p = OGP_PRESETS[key];
@@ -1413,6 +1440,7 @@ export function DashboardForm({
       ogpCardDomainInput.value = p.domain;
       ogpCardUrlInput.value = p.cardUrl;
       ogpTitleInput.value = p.title;
+      syncOgpCardTypeUi();
       await runOgpCheck();
       saveState();
       check();
@@ -2478,7 +2506,22 @@ export function DashboardForm({
                 短縮招待リンク（lite.tiktok.com/t/...）は保存時にTikTok公式の分岐リンクを取得し、取得できない場合も公式短縮URLをそのまま保持します。招待の最終認定は端末環境とTikTok側の参加条件によります。
               </div>
             </div>
-            <div className={styles.field}>
+            <div className={styles.field} data-id="ogpCardUrlField" hidden>
+              <label className={styles.fl}>
+                OGPをコピー{' '}
+                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(任意・別サイトのOGPを使う)</span>
+              </label>
+              <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.tiktok.com/@tiktok" maxLength={800} />
+              <div className={styles.hint}>
+                X / Facebook / Discord のクローラだけこの URL へ 302 で飛ばし、カードのタイトル・画像・ドメイン表示はぜんぶそのページの OGP から取らせます(例: tiktok.com/@tiktok を入れるとカードは TikTok 公式の見え方・ドメインになります)。人間は影響を受けず、常に設定した遷移先へ進みます。空欄なら post-link.net 自前の OGP(下で設定する画像・タイトル・カード表示)が使われます。重要: 入れた URL が twitter:card を返さないとカードが出ません。Instagram は全ページでクローラをブロックするため使えません(空欄のままにしてください)。下のテンプレートを選ぶと自動で入ります。Gofileを再現モードでは、実際に共有している中身を直接クローラに見せないよう、取得時に安全な gofile.io のトップページを自動で入れています。
+              </div>
+            </div>
+            <div className={styles.field} data-id="ogpCopiedNotice" hidden>
+              <div className={styles.hint} style={{ padding: '10px 12px', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8, background: 'rgba(143,227,192,.06)' }}>
+                このサイトにはOGP画像・タイトル・カード表示が設定されていません(<span data-id="ogpCopiedNoticeHost" style={{ color: '#8fe3c0' }} /> のOGPをそのままコピーします)。
+              </div>
+            </div>
+            <div className={styles.field} data-id="ogpCardTypeField">
               <label className={styles.fl}>
                 OGPカード表示{' '}
                 <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSでの見え方)</span>
@@ -2491,7 +2534,7 @@ export function DashboardForm({
                 「大きい画像」はOGP画像をカードいっぱいに出す従来の見た目。「小さい画像+ドメイン」は左に小さなサムネ、右にタイトルと下に小さく表示されるドメイン名のカード(画像の例: ickP2b4K・Gofile / gofile.io)。
               </div>
             </div>
-            <div className={styles.field}>
+            <div className={styles.field} data-id="ogpTitleField">
               <label className={styles.fl}>
                 OGPタイトル{' '}
                 <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(SNSシェア時のタイトル)</span>{' '}
@@ -2528,17 +2571,7 @@ export function DashboardForm({
               </label>
               <input type="text" data-id="ogpCardDomain" placeholder="例: Instagram" maxLength={120} />
               <div className={styles.hint}>
-                og:site_name としてカードに埋め込まれます。カード用URLを設定した場合、グレーのドメイン表示はそちらのネイティブ OGP が優先されます。
-              </div>
-            </div>
-            <div className={styles.field} data-id="ogpCardUrlField" hidden>
-              <label className={styles.fl}>
-                カード用URL{' '}
-                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(任意・SNSクローラだけに見せるURL)</span>
-              </label>
-              <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.tiktok.com/@tiktok" maxLength={800} />
-              <div className={styles.hint}>
-                X / Facebook / Discord のクローラだけこの URL へ飛ばします。カードのタイトル・画像・ドメイン表示は全部そのページの OGP から取られる本物になります(例: tiktok.com/@tiktok を入れるとカードは TikTok 公式の見た目・ドメインになります)。人間は影響を受けず、常に設定した遷移先へ進みます。空欄なら post-link.net 自前の見た目(ブランド名のみ)になります。重要: 入れた URL が twitter:card を返さないとカードが出ません。Instagram は全ページでクローラをブロックするため使えません(空欄のままにしてください)。上のテンプレートを選ぶと自動で入ります。Gofileを再現モードでは、実際に共有している中身(内容次第でSNS規約に触れる可能性がある)を直接クローラに見せないよう、取得時に安全な gofile.io のトップページを自動で入れています。変更する場合は twitter:card を返す安全なURL(ダウンローダーの説明ページ等)にしてください。
+                og:site_name としてカードに埋め込まれます。
               </div>
             </div>
             <div className={styles.field} data-id="ogpImageField">

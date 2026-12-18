@@ -76,3 +76,22 @@ export function hashClientIp(headers: Headers): string | null {
   if (secret.length < MIN_SECRET_LENGTH || !normalized) return null;
   return `v1:${createHmac('sha256', secret).update(normalized).digest('hex')}`;
 }
+
+/**
+ * User-Agent + Accept-Language + sec-ch-ua ヘッダから端末・ブラウザ組み合わせの
+ * 指紋を 1 本の HMAC ハッシュにする。デバイスフィンガープリントJSよりは弱いが、
+ * dvid Cookie を消して IP を変えてもブラウザ/OS構成が同じなら残る追加シグナル。
+ * 1つでも素材が無い、または IP_HASH_SECRET 未設定なら null を返して「不明」扱い。
+ */
+export function hashClientHeaderFingerprint(headers: Headers): string | null {
+  const secret = process.env.IP_HASH_SECRET ?? '';
+  if (secret.length < MIN_SECRET_LENGTH) return null;
+  const ua = (headers.get('user-agent') || '').trim();
+  if (!ua) return null;
+  const acceptLang = (headers.get('accept-language') || '').trim();
+  const secChUa = (headers.get('sec-ch-ua') || '').trim();
+  const secChUaPlatform = (headers.get('sec-ch-ua-platform') || '').trim();
+  const secChUaMobile = (headers.get('sec-ch-ua-mobile') || '').trim();
+  const material = [ua, acceptLang, secChUa, secChUaPlatform, secChUaMobile].join('\n');
+  return `ua1:${createHmac('sha256', secret).update(material).digest('hex')}`;
+}

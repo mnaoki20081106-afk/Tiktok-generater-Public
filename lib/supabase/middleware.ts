@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { randomUUID } from 'crypto';
 import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE, HAD_DEVICE_COOKIE_HEADER } from '@/lib/device';
 import { isAdminEmail } from '@/lib/admin';
-import { hashClientIp } from '@/lib/request-identity';
+import { hashClientHeaderFingerprint, hashClientIp } from '@/lib/request-identity';
 
 /**
  * セッションCookieのrefreshを行い、必要に応じて未ログインユーザーを/loginへ誘導する。
@@ -100,6 +100,7 @@ export async function updateSession(request: NextRequest) {
 
   if (user && request.nextUrl.pathname.startsWith('/dashboard')) {
     const ipHash = hashClientIp(request.headers);
+    const uaHash = hashClientHeaderFingerprint(request.headers);
     await Promise.all([
       supabase
         .from('known_devices')
@@ -108,6 +109,11 @@ export async function updateSession(request: NextRequest) {
         ? supabase
             .from('known_ip_hashes')
             .upsert({ user_id: user.id, ip_hash: ipHash }, { onConflict: 'user_id,ip_hash', ignoreDuplicates: true })
+        : Promise.resolve(),
+      uaHash
+        ? supabase
+            .from('known_ua_hashes')
+            .upsert({ user_id: user.id, ua_hash: uaHash }, { onConflict: 'user_id,ua_hash', ignoreDuplicates: true })
         : Promise.resolve(),
     ]);
   }

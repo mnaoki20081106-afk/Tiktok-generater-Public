@@ -1,12 +1,10 @@
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createClient } from '@/lib/supabase/server';
 import { renderViewerHtml, siteToViewerData } from '@/lib/tiktok-viewer';
-import { resolveDestinationUrl } from '@/lib/surprise';
+import { collectVisitorIdentity, resolveDestinationUrl } from '@/lib/server/surprise';
 import { recordPageHit, recordPageView } from '@/lib/analytics';
 import { DEVICE_COOKIE, HAD_DEVICE_COOKIE_HEADER } from '@/lib/device';
-import { hashClientIp } from '@/lib/request-identity';
 import { resolvePublicSiteOrigin } from '@/lib/site-url';
 import { renderGofileLiveHtml } from '@/lib/gofile/render';
 
@@ -32,19 +30,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const origin = resolvePublicSiteOrigin(request.url);
   const cookieStore = await cookies();
   const deviceId = cookieStore.get(DEVICE_COOKIE)?.value ?? null;
-  const ipHash = hashClientIp(request.headers);
-  let visitorUserId: string | null = null;
-  const hasAuthCookie = cookieStore.getAll().some(cookie => cookie.name.startsWith('sb-') && cookie.name.includes('auth-token'));
-  if (hasAuthCookie) {
-    try {
-      const auth = await createClient();
-      const { data: { user } } = await auth.auth.getUser();
-      visitorUserId = user?.id ?? null;
-    } catch {
-      // 認証基盤が一時的に応答しなくても、端末・指紋・IPの照合は継続する。
-    }
-  }
-  const destinationUrl = await resolveDestinationUrl(site, { deviceId, ipHash, userId: visitorUserId });
+  const identity = await collectVisitorIdentity(request);
+  const destinationUrl = await resolveDestinationUrl(site, identity);
 
   const userAgent = request.headers.get('user-agent');
 

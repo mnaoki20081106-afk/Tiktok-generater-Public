@@ -25,10 +25,17 @@ export default async function DashboardPage() {
     .eq('user_id', user.id)
     .order('created_at', { ascending: false });
 
-  const defaultRedirectUrl =
-    typeof user.user_metadata?.default_redirect_url === 'string'
-      ? (user.user_metadata.default_redirect_url as string)
+  // 表示用は raw(= 利用者が入力した元URL)。未設定なら圧縮後URLをそのまま見せる。
+  const defaultRedirectRaw =
+    typeof user.user_metadata?.default_redirect_url_raw === 'string'
+      ? (user.user_metadata.default_redirect_url_raw as string)
       : '';
+  const defaultRedirectUrl =
+    defaultRedirectRaw ||
+    (typeof user.user_metadata?.default_redirect_url === 'string'
+      ? (user.user_metadata.default_redirect_url as string)
+      : '');
+  const defaultRedirectOneClick = user.user_metadata?.default_redirect_one_click === true;
 
   return (
     <main className="studio-workspace">
@@ -58,7 +65,7 @@ export default async function DashboardPage() {
         <CreateSiteButton />
       </div>
 
-      <DefaultRedirectSetting initialValue={defaultRedirectUrl} />
+      <DefaultRedirectSetting initialValue={defaultRedirectUrl} initialOneClick={defaultRedirectOneClick} />
 
       {!sites || sites.length === 0 ? (
         <p className="workspace-empty">

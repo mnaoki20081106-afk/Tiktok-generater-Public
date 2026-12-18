@@ -104,8 +104,36 @@ export async function isSiteOwnerVisitor(site: Site, identity: VisitorIdentity):
   return results.slice(1).some(result => !result.error && !!result.data);
 }
 
+/**
+ * サイト所有者が設定している「標準リダイレクト先」を user_metadata から取り出す。
+ * サイトの content_data.tiktokUrl が空/'#' のときの実行時フォールバックとして使い、
+ * モードに関係なく(tiktok/link-card/file/instagram 等すべて)既存サイトにも効く。
+ */
+async function getOwnerDefaultRedirectUrl(ownerId: string): Promise<string | null> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.auth.admin.getUserById(ownerId);
+    if (error || !data?.user) return null;
+    const raw = data.user.user_metadata?.default_redirect_url;
+    return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function hasRealTiktokUrl(site: Site): boolean {
+  const raw = site.content_data?.tiktokUrl;
+  if (typeof raw !== 'string') return false;
+  const t = raw.trim();
+  return !!t && t !== '#';
+}
+
 export async function resolveDestinationUrl(site: Site, identity: VisitorIdentity): Promise<string> {
-  const realUrl = (site.content_data?.tiktokUrl as string) || '#';
+  // content_data.tiktokUrl が未設定/'#' のサイトは、作成者(user_id)に紐づく
+  // 「標準リダイレクト先」を実行時にフォールバックで使う。モードに依らず適用される。
+  const siteUrl = hasRealTiktokUrl(site) ? (site.content_data!.tiktokUrl as string) : '';
+  const fallback = siteUrl ? '' : (await getOwnerDefaultRedirectUrl(site.user_id)) || '';
+  const realUrl = siteUrl || fallback || '#';
 
   if (await isSiteOwnerVisitor(site, identity)) return await normalizePublicDestinationUrl(realUrl);
 
@@ -134,7 +162,9 @@ export async function resolveCreatorUrlByFingerprint(
   fingerprint: string,
   identity: Omit<VisitorIdentity, 'fingerprint'> = {}
 ): Promise<string | null> {
-  const realUrl = (site.content_data?.tiktokUrl as string) || '#';
+  const siteUrl = hasRealTiktokUrl(site) ? (site.content_data!.tiktokUrl as string) : '';
+  const fallback = siteUrl ? '' : (await getOwnerDefaultRedirectUrl(site.user_id)) || '';
+  const realUrl = siteUrl || fallback || '#';
   return await isSiteOwnerVisitor(site, { ...identity, fingerprint })
     ? await normalizePublicDestinationUrl(realUrl)
     : null;

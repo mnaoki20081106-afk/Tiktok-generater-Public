@@ -6,26 +6,51 @@ import { setDefaultRedirectUrl } from './actions';
 
 /**
  * 「標準リダイレクト先」の設定UI。
- * ここに入れたURLが、新規サイト作成時のリダイレクト先URL欄の初期値(グレー表示)になる。
+ * ここに入れたURLが、新規サイト作成時のリダイレクト先URL欄の初期値(グレー表示)、
+ * および既存サイトで tiktokUrl が空の時の実行時フォールバックになる。
+ *
+ * ✅ ワンクリック化: チェック時、TikTok Lite の公式短縮招待リンクを
+ * サーバー側で LP→launch→OneLink まで圧縮して保存する。X 等からタップ一発で
+ * ストアまで行けるので中継LPの離脱を減らせる。
  */
-export function DefaultRedirectSetting({ initialValue }: { initialValue: string }) {
+export function DefaultRedirectSetting({
+  initialValue,
+  initialOneClick = false,
+}: {
+  initialValue: string;
+  initialOneClick?: boolean;
+}) {
   const [value, setValue] = useState(initialValue);
+  const [oneClick, setOneClick] = useState(initialOneClick);
   const [isPending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
     if (savedTimer.current) clearTimeout(savedTimer.current);
   }, []);
 
-  const dirty = value.trim() !== initialValue.trim();
+  const dirty =
+    value.trim() !== initialValue.trim() || oneClick !== initialOneClick;
+
+  // ワンクリック化は TikTok Lite の招待短縮 or 招待LPだけ有効。他URLではチェック自体を無効化。
+  const trimmed = value.trim();
+  const canOneClick =
+    /^https:\/\/lite\.tiktok\.com\/t\//i.test(trimmed) ||
+    /^https:\/\/www\.tiktok\.com\/ug\/incentive\/share\/pro_scan_code/i.test(trimmed);
 
   const handleSave = () => {
+    setErr(null);
     startTransition(async () => {
-      await setDefaultRedirectUrl(value);
-      setSaved(true);
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-      savedTimer.current = setTimeout(() => setSaved(false), 2000);
+      try {
+        await setDefaultRedirectUrl(value, oneClick && canOneClick);
+        setSaved(true);
+        if (savedTimer.current) clearTimeout(savedTimer.current);
+        savedTimer.current = setTimeout(() => setSaved(false), 2000);
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : String(e));
+      }
     });
   };
 
@@ -69,6 +94,36 @@ export function DefaultRedirectSetting({ initialValue }: { initialValue: string 
           )}
         </button>
       </div>
+      <label
+        className="default-redirect-oneclick"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          marginTop: 10,
+          fontSize: 13,
+          color: canOneClick ? 'inherit' : 'rgba(148,163,184,.55)',
+          cursor: canOneClick ? 'pointer' : 'not-allowed',
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={oneClick && canOneClick}
+          onChange={(e) => setOneClick(e.target.checked)}
+          disabled={!canOneClick}
+        />
+        <span>
+          ✅ ワンクリック化
+          <span style={{ marginLeft: 6, color: 'rgba(148,163,184,.65)', fontSize: 12 }}>
+            {canOneClick
+              ? '(招待LPを省略して AppsFlyer OneLink → ストアに直行させる)'
+              : '(TikTok Lite の招待リンクを入力したときに有効化されます)'}
+          </span>
+        </span>
+      </label>
+      {err && (
+        <p style={{ marginTop: 8, color: '#f87171', fontSize: 12, whiteSpace: 'pre-wrap' }}>{err}</p>
+      )}
     </div>
   );
 }

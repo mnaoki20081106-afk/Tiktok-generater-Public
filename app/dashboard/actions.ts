@@ -8,6 +8,11 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { DEVICE_COOKIE } from '@/lib/device';
 import { hashClientIp } from '@/lib/request-identity';
+import {
+  buildOneClickInviteOneLink,
+  isTikTokLiteInviteLp,
+  isTikTokLiteShortInvite,
+} from '@/lib/one-click-redirect';
 
 function randomSlug() {
   return `site-${randomUUID().slice(0, 8)}`;
@@ -72,10 +77,17 @@ export async function createSite(fingerprint?: string | null) {
 
 /**
  * ログイン中ユーザーの「標準リダイレクト先」を保存する。
- * 新規サイト作成時にリダイレクト先URL欄の初期値(グレー表示)として使われるので、
- * 毎回同じ招待リンクを入力し直す手間をなくせる。空文字なら設定を解除する。
+ * 新規サイト作成時のリダイレクト先URL初期値、および既存サイトで
+ * tiktokUrl が空の時の実行時フォールバックとして使う。
+ *
+ * ワンクリック化: oneClick=true かつ URL が TikTok Lite の公式短縮招待リンク/招待LP
+ * の場合、サーバー側でLP→公式 lite_redirect→AppsFlyer OneLink まで圧縮し、
+ * ストアに直行する OneLink URL を「実際に配信するURL(default_redirect_url)」として
+ * 保存する。表示用の生URL(default_redirect_url_raw)とフラグも同時に残すので、
+ * チェックを外して再保存すれば元の短縮URLに戻せる。
+ * 空文字なら設定を解除する。
  */
-export async function setDefaultRedirectUrl(url: string) {
+export async function setDefaultRedirectUrl(url: string, oneClick: boolean = false) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -83,14 +95,48 @@ export async function setDefaultRedirectUrl(url: string) {
   if (!user) redirect('/login');
 
   const trimmed = (url || '').trim();
+
+  if (!trimmed) {
+    const { error } = await supabase.auth.updateUser({
+      data: {
+        default_redirect_url: null,
+        default_redirect_url_raw: null,
+        default_redirect_one_click: null,
+      },
+    });
+    if (error) throw new Error('標準リダイレクト先の保存に失敗しました: ' + error.message);
+    revalidatePath('/dashboard');
+    return { url: '', compressed: false };
+  }
+
+  let finalUrl = trimmed;
+  let compressed = false;
+
+  if (oneClick) {
+    if (!isTikTokLiteShortInvite(trimmed) && !isTikTokLiteInviteLp(trimmed)) {
+      throw new Error('ワンクリック化は TikTok Lite の招待リンク(lite.tiktok.com/t/... または招待LP)でのみ有効です。');
+    }
+    try {
+      finalUrl = await buildOneClickInviteOneLink(trimmed);
+      compressed = true;
+    } catch (e) {
+      throw new Error('ワンクリック化に失敗しました: ' + (e instanceof Error ? e.message : String(e)));
+    }
+  }
+
   const { error } = await supabase.auth.updateUser({
-    data: { default_redirect_url: trimmed || null },
+    data: {
+      default_redirect_url: finalUrl,
+      default_redirect_url_raw: trimmed,
+      default_redirect_one_click: oneClick,
+    },
   });
   if (error) {
     throw new Error('標準リダイレクト先の保存に失敗しました: ' + error.message);
   }
 
   revalidatePath('/dashboard');
+  return { url: finalUrl, compressed };
 }
 
 /** ログイン中ユーザーの端末フィンガープリントを known_fingerprints に記録する */

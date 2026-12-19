@@ -302,8 +302,50 @@
 .previewActions {
   display: flex;
   width: 300px;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
+/* プレビュー左上の誘導ダイアログ用ピル2個 (バージョン切替 / プレビュー表示切替)。
+   背景画像を変更ボタンと同じ丸ピル形状で、少しだけ目立たない (低彩度・細字) にする。 */
+.floatActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.floatPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(103, 232, 249, .32);
+  border-radius: 999px;
+  background: rgba(8, 47, 73, .55);
+  color: rgba(231, 251, 255, .85);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.floatPill:hover {
+  border-color: rgba(103, 232, 249, .6);
+  color: #e7fbff;
+}
+.floatPillLabel {
+  color: rgba(231, 251, 255, .55);
+}
+.floatPillValue {
+  font-weight: 700;
+  color: #e7fbff;
+}
+.floatPill[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(14, 116, 144, .75), rgba(8, 47, 73, .85));
+  border-color: rgba(165, 243, 252, .7);
+}
+.floatPillValueOn { display: none; }
+.floatPillValueOff { display: inline; }
+.floatPill[aria-pressed="true"] .floatPillValueOn { display: inline; }
+.floatPill[aria-pressed="true"] .floatPillValueOff { display: none; }
 .backgroundChangeButton {
   align-items: center;
   min-height: 34px;
@@ -422,93 +464,8 @@
   font-size: 12px;
   text-align: center;
 }
-/* 誘導ダイアログカード: リンクカードモードの .youtubeAutoPanel (「サイトをコピー」など)
-   と同じシアンの枠のパネル。編集項目 (.piRow チェックボックス行) とは枠の色・角丸・
-   背景グラデで明確に別物に見える。 */
-.floatCard {
-  width: 300px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid rgba(103, 232, 249, .18);
-  border-radius: 14px;
-  background: linear-gradient(145deg, rgba(8, 47, 73, .64), rgba(15, 23, 42, .72));
-}
-.floatCardHead {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.floatCardHead strong {
-  color: #e6fbff;
-  font-size: 14px;
-  font-weight: 600;
-}
-.floatCardHead span {
-  color: rgba(255, 255, 255, .62);
-  font-size: 11px;
-  line-height: 1.55;
-}
-.floatCardBody {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.floatRowItem {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.floatRowLabel {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.floatRowLabel > span {
-  color: rgba(255, 255, 255, .72);
-  font-size: 11px;
-}
-.floatRowLabel em {
-  font-style: normal;
-  color: rgba(200, 244, 255, .45);
-  font-size: 10px;
-}
-.floatVersionSelect {
-  width: 100%;
-  height: 36px;
-  padding: 0 8px;
-  background: rgba(15, 23, 42, .55);
-  border: 1px solid rgba(103, 232, 249, .22);
-  border-radius: 10px;
-  color: #e6fbff;
-  font-size: 12px;
-}
-.floatPreviewBtn {
-  width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  background: rgba(15, 23, 42, .55);
-  border: 1px solid rgba(103, 232, 249, .22);
-  border-radius: 10px;
-  color: #c8f4ff;
-  font-size: 12px;
-  cursor: pointer;
-  text-align: center;
-}
-.floatPreviewBtn:hover {
-  border-color: rgba(103, 232, 249, .45);
-}
-.floatPreviewBtn[aria-pressed="true"] {
-  background: rgba(8, 145, 178, .35);
-  border-color: rgba(103, 232, 249, .7);
-  color: #fff;
-}
-.floatPreviewBtnOn { display: none; }
-.floatPreviewBtnOff { display: inline; }
-.floatPreviewBtn[aria-pressed="true"] .floatPreviewBtnOn { display: inline; }
-.floatPreviewBtn[aria-pressed="true"] .floatPreviewBtnOff { display: none; }
+/* .floatCard (大きなカード) は #126 で導入したが、「でかでかとブロック取る機能じゃない」
+   との指摘で #127 からプレビュー左上の小さなピルボタン (.floatActions .floatPill) に置換。 */
 
 /* ===== プレビュー内の誘導ダイアログ(本家 fyp-popup-solo-action を REPORT_2.md に沿って再現。
     公開ページ側 lib/tiktok-viewer.ts の .ov/.mc と同じ構造。プレビューの電話枠が ~300px 幅
@@ -1613,7 +1570,7 @@
 .card button.fileBtn:disabled { opacity: .4; cursor: default; }
 
 .previewCol:not([data-mode="tiktok"]) .zoomRow,
-.previewCol:not([data-mode="tiktok"]) .floatCard,
+.previewCol:not([data-mode="tiktok"]) .floatActions,
 .previewCol:not([data-mode="tiktok"]) .piRow { display: none !important; }
 
 /* Studio controls surround, but never restyle, the published-page preview. */

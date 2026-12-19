@@ -217,37 +217,35 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 @keyframes smart-kap-popup-shimmer{0%{transform:translate(-50%,-50%) scale(.12);opacity:.8}35%{transform:translate(-50%,-50%) scale(1);opacity:.4}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 .smart-kap-popup__confirm::before{content:"";position:absolute;top:50%;left:50%;z-index:1;width:100%;aspect-ratio:1;border-radius:50%;background:transparent;box-shadow:0 0 0 16px rgba(255,255,255,.45);filter:blur(6px);transform:translate(-50%,-50%) scale(.12);transform-origin:center center;pointer-events:none;animation:smart-kap-popup-shimmer 2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.smart-kap-popup__confirm::before{animation:none;display:none}.tg{display:none}}
-/* actionSlot(指) はボタンの直後、ボタンの中央あたりに重なる位置に置く。
-    Lottie の BaseHand: 1サイクル=43フレーム(0.717s)、往復1周=20F前進+13F待機で簡易化、
-    3サイクル再生→フェードアウト→2.6s待ち→フェードイン の循環を5.48sに畳んだ。 */
-.tg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%) translate(40px,0);pointer-events:none;z-index:3;animation:tgCycle 5.48s linear infinite;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
-@keyframes tgCycle{0%,39.2%{opacity:1}43%{opacity:0}90.5%{opacity:0}94.4%{opacity:1}100%{opacity:1}}
-.tg-hand{position:absolute;left:0;top:0;width:54px;height:54px;display:block;animation:tgTap 5.48s cubic-bezier(.33,0,.67,1) infinite}
-.tg-ripple{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,255,255,.72);transform:scale(0);opacity:0;animation:tgRipple 5.48s cubic-bezier(0,1,.999,0) infinite}
+/* actionSlot(指) は Lottie BaseHand の近似。REPORT_2.md:
+   - 1サイクル=43F@60fps=0.717s。押し込み20F=0.333s → 戻し13F=0.217s = 1タップ 0.55s
+   - oneCycleTime=3 (3回押し=1.65s)、fadeOut 200ms + wait 2600ms + fadeIn 200ms
+   - 合計 ≈ 1.65 + 0.2 + 2.6 + 0.2 = 5.15s */
+.tg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%) translate(40px,0);pointer-events:none;z-index:3;animation:tgCycle 5.15s linear infinite;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
+@keyframes tgCycle{0%{opacity:0}3.9%{opacity:1}41.7%{opacity:1}45.6%{opacity:0}100%{opacity:0}}
+.tg-hand{position:absolute;left:0;top:0;width:54px;height:54px;display:block;animation:tgTap 5.15s linear infinite}
+.tg-ripple{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,255,255,.72);transform:scale(0);opacity:0;animation:tgRipple 5.15s linear infinite}
 @keyframes tgTap{
   0%{transform:translate(0,0)}
-  2.2%{transform:translate(5.5px,5.5px)}
-  4.4%{transform:translate(0,0)}
-  13.1%{transform:translate(0,0)}
-  15.3%{transform:translate(5.5px,5.5px)}
-  17.5%{transform:translate(0,0)}
-  26.3%{transform:translate(0,0)}
-  28.5%{transform:translate(5.5px,5.5px)}
-  30.7%{transform:translate(0,0)}
-  39.2%{transform:translate(0,0)}
+  6.5%{transform:translate(8px,8px)}
+  10.7%{transform:translate(0,0)}
+  17.1%{transform:translate(8px,8px)}
+  21.4%{transform:translate(0,0)}
+  27.8%{transform:translate(8px,8px)}
+  32.0%{transform:translate(0,0)}
   100%{transform:translate(0,0)}
 }
 @keyframes tgRipple{
   0%{transform:scale(0);opacity:.5}
-  2.9%{transform:scale(.5);opacity:.5}
-  5.5%{transform:scale(1);opacity:0}
-  13.1%{transform:scale(0);opacity:.5}
-  16%{transform:scale(.5);opacity:.5}
-  18.6%{transform:scale(1);opacity:0}
-  26.3%{transform:scale(0);opacity:.5}
-  29.1%{transform:scale(.5);opacity:.5}
-  31.8%{transform:scale(1);opacity:0}
-  39.2%,100%{transform:scale(0);opacity:0}
+  5.2%{transform:scale(.53);opacity:.5}
+  9.7%{transform:scale(1);opacity:0}
+  10.7%{transform:scale(0);opacity:.5}
+  15.9%{transform:scale(.53);opacity:.5}
+  20.4%{transform:scale(1);opacity:0}
+  21.4%{transform:scale(0);opacity:.5}
+  26.6%{transform:scale(.53);opacity:.5}
+  31.0%{transform:scale(1);opacity:0}
+  32.0%,100%{transform:scale(0);opacity:0}
 }
 </style></head><body>
 <div class="s">
@@ -321,7 +319,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
         <div class="mi"><img src="${icon}" alt=""></div>
         <span class="ml">TikTok</span>
       </div>
-      <h2 class="mt">アプリで全機能をお試しください</h2>
+      <h2 class="mt">アプリで全機能をお楽しみください</h2>
       <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
       <div class="ma">
         <a href="${tkUrl}" class="bo smart-kap-popup__confirm" target="_top" rel="noreferrer noopener" data-e2e="bottom-cta-confirm-btn"><span>TikTokを開く</span></a>

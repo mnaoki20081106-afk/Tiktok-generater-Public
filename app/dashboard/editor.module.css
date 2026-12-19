@@ -338,7 +338,16 @@
 }
 .floatPill:hover { color: rgba(231, 251, 255, .85); }
 .floatPillLabel { color: inherit; opacity: .7; }
-.floatPillValue { font-weight: 700; color: inherit; }
+.floatPillValue {
+  font-weight: 700;
+  color: inherit;
+  /* ON/OFF 切替でピルの横幅が揺れないよう、両方を同じ grid セルに重ねて最大幅を確保 */
+  display: inline-grid;
+  grid-template-areas: "state";
+  justify-items: center;
+  min-width: 1.6em;
+}
+.floatPillValueOn, .floatPillValueOff { grid-area: state; }
 /* プレビュー ON: セグメント全体が .backgroundChangeButton と同じ明るさに光る */
 .floatActions:has(.floatPill[aria-pressed="true"]) {
   background: linear-gradient(135deg, rgba(14, 116, 144, .92), rgba(8, 47, 73, .96));
@@ -351,10 +360,12 @@
 .floatActions:has(.floatPill[aria-pressed="true"]) .floatPill + .floatPill {
   border-left-color: rgba(165, 243, 252, .5);
 }
-.floatPillValueOn { display: none; }
-.floatPillValueOff { display: inline; }
-.floatPill[aria-pressed="true"] .floatPillValueOn { display: inline; }
-.floatPill[aria-pressed="true"] .floatPillValueOff { display: none; }
+/* 両方のラベルを同じ grid セルに重ねたまま visibility で表示切替 →
+   どちらが見えていてもピルの横幅は長い方 (OFF) に確保される */
+.floatPillValueOn, .floatPillValueOff { visibility: hidden; }
+.floatPillValueOff { visibility: visible; }
+.floatPill[aria-pressed="true"] .floatPillValueOff { visibility: hidden; }
+.floatPill[aria-pressed="true"] .floatPillValueOn { visibility: visible; }
 .backgroundChangeButton {
   align-items: center;
   min-height: 34px;

@@ -123,10 +123,16 @@ export function DashboardForm({
     const piToggle = $<HTMLInputElement>('piToggle');
     const piCount = $<HTMLInputElement>('piCount');
     const floatToggle = $<HTMLButtonElement>('floatToggle');
-    const floatVersionSel = $<HTMLSelectElement>('floatVersion');
+    const floatVersionBtn = $<HTMLButtonElement>('floatVersion');
+    const floatVersionLabel = $('floatVersionLabel');
     const floatPreview = $('floatPreview');
     const isFloatPreviewOn = () => floatToggle.getAttribute('aria-pressed') === 'true';
     const setFloatPreviewOn = (on: boolean) => floatToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const getFloatVersion = (): 'new' | 'old' => (floatVersionBtn.dataset.value === 'old' ? 'old' : 'new');
+    const setFloatVersion = (v: 'new' | 'old') => {
+      floatVersionBtn.dataset.value = v;
+      floatVersionLabel.textContent = v === 'old' ? '旧' : '新';
+    };
     const floatLater = $<HTMLButtonElement>('floatLater');
     const previewIconArea = $('previewIconArea');
     const previewIconPlaceholder = $('previewIconPlaceholder');
@@ -239,7 +245,7 @@ export function DashboardForm({
         piToggle: piToggle.checked,
         piCount: piCount.value,
         floatToggle: isFloatPreviewOn(),
-        floatVersion: floatVersionSel.value === 'old' ? 'old' : 'new',
+        floatVersion: getFloatVersion(),
         ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
         ogpCardDomain: ogpCardDomainInput.value,
         ogpCardUrl: ogpCardUrlInput.value,
@@ -1429,15 +1435,17 @@ export function DashboardForm({
       const visible = !isFloatPreviewOn();
       setFloatPreviewOn(visible);
       floatPreview.classList.toggle(styles.visible, visible);
-      if (visible && floatVersionSel.value !== 'old') ensureHand();
+      if (visible && getFloatVersion() !== 'old') ensureHand();
       saveState();
     });
-    floatVersionSel.addEventListener('change', () => {
-      floatPreview.setAttribute('data-fv', floatVersionSel.value === 'old' ? 'old' : 'new');
-      if (isFloatPreviewOn() && floatVersionSel.value !== 'old') ensureHand();
+    floatVersionBtn.addEventListener('click', () => {
+      const next = getFloatVersion() === 'new' ? 'old' : 'new';
+      setFloatVersion(next);
+      floatPreview.setAttribute('data-fv', next);
+      if (isFloatPreviewOn() && next !== 'old') ensureHand();
       saveState();
     });
-    if (isFloatPreviewOn() && floatVersionSel.value !== 'old') ensureHand();
+    if (isFloatPreviewOn() && getFloatVersion() !== 'old') ensureHand();
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
     // gofile.pl の /io/<id> と同じ UA 分岐 302 方式: cardUrl が設定されてる場合、
     // SNSクローラだけその URL へ 302 し、カードはそのネイティブ OGP (本物のドメイン
@@ -2046,7 +2054,7 @@ export function DashboardForm({
               shareCount: shareCountEl.textContent?.trim() || '0',
               showPageIndicator: piToggle.checked,
               pageIndicatorCount: piCount.value.trim() || '3',
-              floatVersion: floatVersionSel.value === 'old' ? 'old' : 'new',
+              floatVersion: getFloatVersion(),
               ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
               ogpCardDomain: ogpCardDomainInput.value.trim() || undefined,
               ogpCardUrl: ogpCardUrlInput.value.trim() || undefined,
@@ -2118,9 +2126,9 @@ export function DashboardForm({
       piToggle.checked = saved ? saved.piToggle : Boolean(cd.showPageIndicator);
       piCount.value = saved?.piCount || (cd.pageIndicatorCount as string) || '3';
       setFloatPreviewOn(saved?.floatToggle ?? false);
-      floatVersionSel.value = (saved?.floatVersion ?? (cd.floatVersion === 'old' ? 'old' : 'new'));
+      setFloatVersion(saved?.floatVersion === 'old' ? 'old' : cd.floatVersion === 'old' ? 'old' : 'new');
       floatPreview.classList.toggle(styles.visible, isFloatPreviewOn());
-      floatPreview.setAttribute('data-fv', floatVersionSel.value);
+      floatPreview.setAttribute('data-fv', getFloatVersion());
       ogpCardTypeInput.value = (saved?.ogpCardType ?? (cd.ogpCardType === 'small' ? 'small' : 'large')) === 'small' ? 'small' : 'large';
       ogpCardDomainInput.value = saved?.ogpCardDomain ?? (typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : '');
       ogpCardUrlInput.value = saved?.ogpCardUrl ?? (typeof cd.ogpCardUrl === 'string' ? cd.ogpCardUrl : '');
@@ -2371,6 +2379,33 @@ export function DashboardForm({
       <div className={styles.layout}>
         <div className={styles.previewCol} data-id="previewCol">
           <div className={styles.previewActions}>
+            <div className={styles.floatActions}>
+              <button
+                type="button"
+                className={styles.floatPill}
+                data-id="floatVersion"
+                id="floatVersion"
+                aria-label="誘導ダイアログのバージョンを切替"
+                data-value="new"
+              >
+                <span className={styles.floatPillLabel}>誘導</span>
+                <span className={styles.floatPillValue} data-id="floatVersionLabel">新</span>
+              </button>
+              <button
+                type="button"
+                className={styles.floatPill}
+                data-id="floatToggle"
+                id="floatToggle"
+                aria-pressed="false"
+                aria-label="誘導ダイアログのプレビュー表示を切替"
+              >
+                <span className={styles.floatPillLabel}>プレビュー</span>
+                <span className={styles.floatPillValue}>
+                  <span className={styles.floatPillValueOn}>ON</span>
+                  <span className={styles.floatPillValueOff}>OFF</span>
+                </span>
+              </button>
+            </div>
             <button type="button" className={styles.backgroundChangeButton} data-id="bgChangeBtn" style={{ display: 'none' }}>
               背景画像を変更
             </button>
@@ -2702,44 +2737,8 @@ export function DashboardForm({
               <input type="text" data-id="piCount" defaultValue="3" inputMode="numeric" />
             </div>
           </div>
-          {/* 誘導ダイアログ: 公開ページに常に出る機能。見た目を確認するためのプレビューと、
-              どのデザインで公開するかのバージョン選択を1カードにまとめる。
-              編集項目 (.piRow) の下に置き、見た目もチェックボックス型を使わないことで
-              「編集項目」ではなく「プレビュー + 設定の棚」であることを分かる形にする。 */}
-          <div className={styles.floatCard}>
-            <div className={styles.floatCardHead}>
-              <strong>誘導ダイアログ</strong>
-              <span>「アプリで続きを見る」モーダル。公開ページでは常に出ます。</span>
-            </div>
-            <div className={styles.floatCardBody}>
-              <div className={styles.floatRowItem}>
-                <div className={styles.floatRowLabel}>
-                  <span>デザイン</span>
-                  <em>公開ページに反映</em>
-                </div>
-                <select className={styles.floatVersionSelect} data-id="floatVersion" id="floatVersion" defaultValue="new">
-                  <option value="new">新バージョン (本家TikTok準拠)</option>
-                  <option value="old">旧バージョン (以前のデザイン)</option>
-                </select>
-              </div>
-              <div className={styles.floatRowItem}>
-                <div className={styles.floatRowLabel}>
-                  <span>この画面でプレビュー</span>
-                  <em>保存には影響しません</em>
-                </div>
-                <button
-                  type="button"
-                  data-id="floatToggle"
-                  id="floatToggle"
-                  className={styles.floatPreviewBtn}
-                  aria-pressed="false"
-                >
-                  <span className={styles.floatPreviewBtnOn}>プレビューを閉じる</span>
-                  <span className={styles.floatPreviewBtnOff}>プレビューを開く</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          {/* 誘導ダイアログの設定は、プレビュー左上の小さなピルボタンで操作する
+              (previewActions 内 .floatActions)。ここには置かない。 */}
           <div className={styles.previewHint}>
             文字や画像をタップして直接編集できます。水色の枠は編集箇所の目印です。空欄の入力は任意で、目印は公開ページには表示されません。
           </div>

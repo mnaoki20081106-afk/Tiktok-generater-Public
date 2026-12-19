@@ -38,16 +38,19 @@ export function createTikTokEngagementCounts(
   random: () => number = Math.random
 ): TikTokEngagementCounts {
   const safeLikes = clamp(Math.round(Number.isFinite(likes) ? likes : 0), 0, TIKTOK_LIKE_MAX);
+  // 派生値がいいね数を超えないよう、確実に safeLikes 未満でクランプする。
+  // (丸めやランダムの端で稀に saveCount >= likeCount に見えるのを防ぐため)
+  const capBelowLikes = (ratio: number) =>
+    Math.min(Math.max(0, safeLikes - 1), Math.round(safeLikes * ratio));
   return {
     likes: safeLikes,
     // いいね基準の派生比率を一様分布でバラバラに散らす (正規分布だと中央値付近に寄りすぎた)。
-    // 範囲内のどこでも同じ確率で出るので、値がしっかりばらつく。
     //   comments 4-25%
-    //   saves    40-80%  (本家で保存が いいね数を超えるケースは稀なので 80% で頭打ち)
+    //   saves    40-80%
     //   shares   3-15%
-    comments: Math.round(safeLikes * randomBetween(0.04, 0.25, random)),
-    saves: Math.round(safeLikes * randomBetween(0.40, 0.80, random)),
-    shares: Math.round(safeLikes * randomBetween(0.03, 0.15, random)),
+    comments: capBelowLikes(randomBetween(0.04, 0.25, random)),
+    saves: capBelowLikes(randomBetween(0.40, 0.80, random)),
+    shares: capBelowLikes(randomBetween(0.03, 0.15, random)),
   };
 }
 

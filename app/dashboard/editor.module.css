@@ -443,26 +443,16 @@
 }
 .floatCardHead {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  color: rgba(130, 170, 255, .9);
-}
-.floatCardHead svg {
-  margin-top: 2px;
-  flex: 0 0 auto;
-}
-.floatCardHeadText {
-  display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.floatCardHeadText strong {
+.floatCardHead strong {
   font-size: 12px;
   font-weight: 600;
   color: #fff;
   letter-spacing: .02em;
 }
-.floatCardHeadText span {
+.floatCardHead span {
   font-size: 10px;
   color: rgba(255, 255, 255, .45);
   line-height: 1.4;

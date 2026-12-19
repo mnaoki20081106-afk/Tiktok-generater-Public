@@ -136,12 +136,9 @@ export function DashboardForm({
     const iconLabel = $('iconLabel');
     const slugInput = $<HTMLInputElement>('slug');
     const tiktokUrlInput = $<HTMLInputElement>('tiktokUrl');
-    // 「標準リダイレクト先」が設定されていれば、未入力時はこれを使う。
-    // 欄にはグレーのプレースホルダとして初期値を見せ、何が使われるかひと目で分かるようにする。
+    // 「標準リダイレクト先」が設定されていれば、新規サイト作成時や未入力の既存サイトに
+    // 実テキストとして入れておく(プレースホルダーだと「何が使われるか」が分かりづらい)。
     const defaultRedirect = defaultRedirectUrl.trim();
-    if (defaultRedirect) {
-      tiktokUrlInput.placeholder = `標準リダイレクト先: ${defaultRedirect}`;
-    }
     const previewCol = $('previewCol');
     const iconField = $('iconField');
     const ogpTitleInput = $<HTMLInputElement>('ogpTitle');
@@ -835,7 +832,7 @@ export function DashboardForm({
         const clonePanel = document.createElement('div'); clonePanel.className = styles.youtubeAutoPanel;
         const cloneTitle = document.createElement('strong'); cloneTitle.textContent = 'サイトをコピー';
         const cloneText = document.createElement('p');
-        cloneText.textContent = 'URLを入力して取得すると、そのサイトとほぼ同じ見た目のページを作成します。JavaScriptで表示するサイトにも対応するため、取得に数秒かかることがあります。公開ページはリンクやボタンを無効化し、画面のどこかをタップ/クリックするか、スクロール（ホイール/タッチ操作を含む）すると即座にリダイレクト先へ移動します。ダイアログ設定は使用しません。';
+        cloneText.textContent = 'URLを入力して取得すると、そのサイトと同じ見た目のページを作成します。';
         const urlWrap = document.createElement('label'); urlWrap.className = styles.field;
         const urlCaption = document.createElement('span'); urlCaption.className = styles.fl; urlCaption.textContent = 'コピーするサイトのURL';
         const urlInput = document.createElement('input'); urlInput.type = 'text';
@@ -967,7 +964,7 @@ export function DashboardForm({
         const gfPanel = document.createElement('div'); gfPanel.className = styles.youtubeAutoPanel;
         const gfTitle = document.createElement('strong'); gfTitle.textContent = 'Gofileを再現';
         const gfText = document.createElement('p');
-        gfText.textContent = 'gofile.io の共有URL/コードを入力して取得すると、公開ページでアクセスされるたびに本家と全く同じ見た目でそのフォルダ/ファイルを表示します。ダウンロードボタンなど画面のどこをタップしてもリダイレクト先へ移動します（本物のダウンロードは行いません）。';
+        gfText.textContent = 'gofile.io の共有URL/コードを入力して取得すると、全く同じ内容・見た目の共有サイトを作れます。';
         const gfUrlWrap = document.createElement('label'); gfUrlWrap.className = styles.field;
         const gfUrlCaption = document.createElement('span'); gfUrlCaption.className = styles.fl; gfUrlCaption.textContent = 'gofile.io のURL / コード';
         const gfUrlInput = document.createElement('input'); gfUrlInput.type = 'text'; gfUrlInput.placeholder = 'https://gofile.io/d/XXXXXX'; gfUrlInput.value = options.gofileCode ? (options.gofileCode) : '';
@@ -2036,7 +2033,7 @@ export function DashboardForm({
           if (blob) { row.image = URL.createObjectURL(blob); rowObjectUrls.push(row.image); }
         }
       }
-      tiktokUrlInput.value = saved?.tiktokUrl || (cd.tiktokUrl as string) || '';
+      tiktokUrlInput.value = saved?.tiktokUrl || (cd.tiktokUrl as string) || defaultRedirect || '';
       ogpTitleInput.value = saved?.ogpTitle || site.title || '';
       usernameEl.textContent = saved?.username || (cd.username as string) || 'username';
       descText = saved?.description ?? site.description ?? '';
@@ -2628,9 +2625,6 @@ export function DashboardForm({
             <div className={styles.field}>
               <label className={styles.fl}>TikTok Liteの招待リンク(タップ後に開くリンク)</label>
               <input type="url" data-id="tiktokUrl" placeholder="https://lite.tiktok.com/t/..." />
-              <div className={styles.hint}>
-                短縮招待リンク（lite.tiktok.com/t/...）は保存時にTikTok公式の分岐リンクを取得し、取得できない場合も公式短縮URLをそのまま保持します。招待の最終認定は端末環境とTikTok側の参加条件によります。
-              </div>
             </div>
             <div className={styles.field} data-id="ogpCardUrlField" hidden>
               <label className={styles.fl}>
@@ -2639,7 +2633,7 @@ export function DashboardForm({
               </label>
               <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.tiktok.com/@tiktok" maxLength={800} />
               <div className={styles.hint}>
-                X / Facebook / Discord のクローラだけこの URL へ 302 で飛ばし、カードのタイトル・画像・ドメイン表示はぜんぶそのページの OGP から取らせます(例: tiktok.com/@tiktok を入れるとカードは TikTok 公式の見え方・ドメインになります)。人間は影響を受けず、常に設定した遷移先へ進みます。空欄なら post-link.net 自前の OGP(下で設定する画像・タイトル・カード表示)が使われます。重要: 入れた URL が twitter:card を返さないとカードが出ません。Instagram は全ページでクローラをブロックするため使えません(空欄のままにしてください)。下のテンプレートを選ぶと自動で入ります。Gofileを再現モードでは、実際に共有している中身を直接クローラに見せないよう、取得時に安全な gofile.io のトップページを自動で入れています。
+                ドメインも判定されるので設定することをオススメします。 空欄なら自分でカードの画像、タイトルを設定します。
               </div>
             </div>
             <div className={styles.field} data-id="ogpCopiedNotice" hidden>
@@ -2656,9 +2650,6 @@ export function DashboardForm({
                 <option value="large">大きい画像(summary_large_image)</option>
                 <option value="small">小さい画像+ドメイン(summary)</option>
               </select>
-              <div className={styles.hint}>
-                「大きい画像」はOGP画像をカードいっぱいに出す従来の見た目。「小さい画像+ドメイン」は左に小さなサムネ、右にタイトルと下に小さく表示されるドメイン名のカード(画像の例: ickP2b4K・Gofile / gofile.io)。
-              </div>
             </div>
             <div className={styles.field} data-id="ogpTitleField">
               <label className={styles.fl}>

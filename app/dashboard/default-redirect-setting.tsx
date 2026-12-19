@@ -116,7 +116,7 @@ export function DefaultRedirectSetting({
           ワンクリック化
           <span style={{ marginLeft: 6, color: 'rgba(148,163,184,.65)', fontSize: 12 }}>
             {canOneClick
-              ? '(招待LPを省略して AppsFlyer OneLink → ストアに直行させる)'
+              ? '(招待LPを省略してストアに直行させる)'
               : '(TikTok Lite の招待リンクを入力したときに有効化されます)'}
           </span>
         </span>

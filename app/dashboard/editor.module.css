@@ -422,49 +422,34 @@
   font-size: 12px;
   text-align: center;
 }
-/* 誘導ダイアログの設定カード:
-   編集項目 (.piRow のチェックボックス行) とは明確に見た目を変える。
-   - 背景: ダークグレーではなく、やや青みのある別色 + 左に細い縦帯
-   - チェックボックスは一切使わない (チェック=編集項目という視覚語彙を避けるため)
-   - 中身は select と押しボタンだけで構成し、「設定/プレビュー棚」であることを伝える
-   .piRow のすぐ下に置かれるため、順序でも「編集項目が先、確認用が後」が分かる形になる。 */
+/* 誘導ダイアログの設定カード: 同じ列に並ぶ .piRow・.zoomRow と同じトーン
+   (黒 #1a1a1a / white 10% ボーダー / white 50% 本文) に合わせる。
+   チェックボックス行ではないことは、見出し + 内側の行構造 + プレビュートグルを
+   押しボタン (select と同じフォームコントロール族) にすることで区別する。 */
 .floatCard {
   width: 300px;
-  background: linear-gradient(180deg, #1c2026 0%, #181b21 100%);
-  border: 1px solid rgba(100, 150, 255, .14);
-  border-left: 3px solid rgba(100, 150, 255, .5);
+  background: #1a1a1a;
   border-radius: 10px;
-  padding: 10px 12px 12px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   font-size: 12px;
-  color: rgba(255, 255, 255, .85);
+  color: rgba(255, 255, 255, .5);
 }
 .floatCardHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  color: rgba(130, 170, 255, .9);
-}
-.floatCardHead svg {
-  margin-top: 2px;
-  flex: 0 0 auto;
-}
-.floatCardHeadText {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.floatCardHeadText strong {
+.floatCardHead strong {
   font-size: 12px;
   font-weight: 600;
   color: #fff;
-  letter-spacing: .02em;
 }
-.floatCardHeadText span {
+.floatCardHead span {
   font-size: 10px;
-  color: rgba(255, 255, 255, .45);
+  color: rgba(255, 255, 255, .4);
   line-height: 1.4;
 }
 .floatCardBody {
@@ -486,48 +471,40 @@
 .floatRowLabel > span {
   font-size: 11px;
   color: rgba(255, 255, 255, .72);
-  font-weight: 500;
 }
 .floatRowLabel em {
   font-style: normal;
   font-size: 9px;
-  color: rgba(255, 255, 255, .35);
-  letter-spacing: .02em;
+  color: rgba(255, 255, 255, .3);
 }
 .floatVersionSelect {
   width: 100%;
-  background: #22272f;
+  background: #2a2a2a;
   border: 1px solid rgba(255, 255, 255, .1);
   border-radius: 6px;
   color: #fff;
-  padding: 6px 8px;
+  padding: 5px 6px;
   font-size: 11px;
 }
-/* プレビュー表示ボタン: チェックボックスではなく押しボタンにして、
-   「編集項目のオン/オフ」ではなく「今だけプレビューを出す/隠す」であることを形で伝える。
-   オン時だけ背景に塗りが入って状態が視覚化される。 */
+/* プレビュー表示トグル: 同じカード内の select と並ぶため、見た目も select と
+   同族のフォームコントロールに揃える。オン時はピンクのアクセントで状態を示す。 */
 .floatPreviewBtn {
-  position: relative;
   width: 100%;
-  padding: 7px 10px;
-  background: transparent;
-  border: 1px dashed rgba(100, 150, 255, .4);
+  padding: 5px 6px;
+  background: #2a2a2a;
+  border: 1px solid rgba(255, 255, 255, .1);
   border-radius: 6px;
-  color: rgba(180, 200, 255, .9);
+  color: rgba(255, 255, 255, .72);
   font-size: 11px;
-  font-weight: 500;
   cursor: pointer;
   text-align: center;
-  transition: background .12s, border-color .12s;
 }
 .floatPreviewBtn:hover {
-  background: rgba(100, 150, 255, .08);
-  border-color: rgba(100, 150, 255, .6);
+  border-color: rgba(255, 255, 255, .18);
 }
 .floatPreviewBtn[aria-pressed="true"] {
-  background: rgba(100, 150, 255, .22);
-  border-style: solid;
-  border-color: rgba(100, 150, 255, .7);
+  background: rgba(254, 44, 85, .14);
+  border-color: rgba(254, 44, 85, .55);
   color: #fff;
 }
 .floatPreviewBtnOn { display: none; }

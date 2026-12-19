@@ -561,14 +561,12 @@
   z-index: 2;
 }
 /* 本家 TikTok BaseHand の DOM 構造そのまま:
-   .pTgWrap = #confirm-button-location (position:relative, CTA の直後)
-   .pTg = 74×74 の lottie コンテナ(本家は 74px 固定、プレビューはスケール 0.72 で 54px)
-         opacity 200ms linear の fade transition
+   .pMa が共通アンカー (position:relative; width:100%) で、その直下に
+   CTA と lottie が兄弟。lottie は absolute right:0 top:0 → top:0 の基準は
+   CTA の下端ではなくアンカー上端 ≒ CTA 上端。指先が CTA 内に落ちる。
+   .pTg = 74×74 の lottie コンテナ (本家は 74px 固定、プレビューは 54px で縮小表示)
+          opacity 200ms linear の fade transition
    .pTgInner = drop-shadow filter 付きの中身、ここに lottie SVG が描画される */
-.pTgWrap {
-  position: relative;
-  z-index: 3;
-}
 .pTg {
   position: absolute;
   right: 0;
@@ -578,6 +576,7 @@
   opacity: 0;
   transition: opacity 200ms linear;
   pointer-events: none;
+  z-index: 3;
 }
 .pTgInner {
   width: 100%;

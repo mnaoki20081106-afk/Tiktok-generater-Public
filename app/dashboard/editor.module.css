@@ -579,11 +579,8 @@
   35%  { transform: translate(-50%, -50%) scale(1);   opacity: .4; }
   100% { transform: translate(-50%, -50%) scale(1);   opacity: 0;  }
 }
-/* 指 Lottie 近似。REPORT_2.md:
-   - 1サイクル=0.717s (fr60/op43)、押し込み20F=0.333s → 戻し13F=0.217s
-   - oneCycleTime=3 (3回押し)、fade 200ms + wait 2600ms + fade 200ms
-   - 合計 ≈ 0.717*3 + 0.2 + 2.6 + 0.2 = 5.15s
-   以下はこれに合わせた % 時系列。 */
+/* 指は本家 BaseHand Lottie を /lottie_svg.min.js で再生する(JSON は /tiktok-hand.json)。
+   このコンテナにそのまま描画される。.v クラスでフェード可視化。 */
 .pTg {
   position: absolute;
   left: 50%;
@@ -593,64 +590,15 @@
   transform: translate(-50%, -50%) translate(30px, 0);
   pointer-events: none;
   z-index: 3;
-  animation: pTgCycle 5.15s linear infinite;
+  opacity: 0;
+  transition: opacity .2s linear;
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .18));
 }
-.pTgHand {
-  position: absolute;
-  left: 0; top: 0;
-  width: 38px;
-  height: 38px;
-  display: block;
-  animation: pTgTap 5.15s linear infinite;
-}
-.pTgRipple {
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 28px; height: 28px;
-  margin: -14px 0 0 -14px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .72);
-  transform: scale(0);
-  opacity: 0;
-  animation: pTgRipple 5.15s linear infinite;
-}
-@keyframes pTgCycle {
-  0%    { opacity: 0; }
-  3.9%  { opacity: 1; }   /* fadeIn 200ms */
-  41.7% { opacity: 1; }   /* 3 taps done at ~2.15s */
-  45.6% { opacity: 0; }   /* fadeOut 200ms */
-  100%  { opacity: 0; }
-}
-@keyframes pTgTap {
-  /* 1タップ=押し込み 0.333s + 戻し 0.217s = 0.55s。3回連続。
-     t0=0s start, t1=0.55s, t2=1.10s, t3=1.65s 完了。全長 5.15s。 */
-  0%    { transform: translate(0, 0); }
-  6.5%  { transform: translate(6px, 6px); }   /* push1 end 0.333s */
-  10.7% { transform: translate(0, 0); }       /* return1 end 0.55s */
-  17.1% { transform: translate(6px, 6px); }   /* push2 end 0.883s */
-  21.4% { transform: translate(0, 0); }       /* return2 end 1.10s */
-  27.8% { transform: translate(6px, 6px); }   /* push3 end 1.433s */
-  32.0% { transform: translate(0, 0); }       /* return3 end 1.65s */
-  100%  { transform: translate(0, 0); }
-}
-@keyframes pTgRipple {
-  /* タップ毎に、押し込み中に拡大、着地で消える。
-     opacity 50 を 0.267s hold → 0.5s で 0 へ、scale 0→1 を 0.5s(30F)で。 */
-  0%    { transform: scale(0);    opacity: .5; }
-  5.2%  { transform: scale(.53);  opacity: .5; }
-  9.7%  { transform: scale(1);    opacity: 0;  }
-  10.7% { transform: scale(0);    opacity: .5; }
-  15.9% { transform: scale(.53);  opacity: .5; }
-  20.4% { transform: scale(1);    opacity: 0;  }
-  21.4% { transform: scale(0);    opacity: .5; }
-  26.6% { transform: scale(.53);  opacity: .5; }
-  31.0% { transform: scale(1);    opacity: 0;  }
-  32.0%,100% { transform: scale(0); opacity: 0; }
-}
+.pTg.v { opacity: 1; }
+.pTg svg { width: 100%; height: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .pBo::before,
-  .pTg { animation: none; display: none; }
+  .pBo::before { animation: none; display: none; }
+  .pTg { display: none; }
 }
 
 .rail {

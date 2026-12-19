@@ -216,37 +216,15 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 .bo:active{opacity:.9}
 @keyframes smart-kap-popup-shimmer{0%{transform:translate(-50%,-50%) scale(.12);opacity:.8}35%{transform:translate(-50%,-50%) scale(1);opacity:.4}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 .smart-kap-popup__confirm::before{content:"";position:absolute;top:50%;left:50%;z-index:1;width:100%;aspect-ratio:1;border-radius:50%;background:transparent;box-shadow:0 0 0 16px rgba(255,255,255,.45);filter:blur(6px);transform:translate(-50%,-50%) scale(.12);transform-origin:center center;pointer-events:none;animation:smart-kap-popup-shimmer 2s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.smart-kap-popup__confirm::before{animation:none;display:none}.tg{display:none}}
-/* actionSlot(指) は Lottie BaseHand の近似。REPORT_2.md:
-   - 1サイクル=43F@60fps=0.717s。押し込み20F=0.333s → 戻し13F=0.217s = 1タップ 0.55s
-   - oneCycleTime=3 (3回押し=1.65s)、fadeOut 200ms + wait 2600ms + fadeIn 200ms
-   - 合計 ≈ 1.65 + 0.2 + 2.6 + 0.2 = 5.15s */
-.tg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%) translate(40px,0);pointer-events:none;z-index:3;animation:tgCycle 5.15s linear infinite;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
-@keyframes tgCycle{0%{opacity:0}3.9%{opacity:1}41.7%{opacity:1}45.6%{opacity:0}100%{opacity:0}}
-.tg-hand{position:absolute;left:0;top:0;width:54px;height:54px;display:block;animation:tgTap 5.15s linear infinite}
-.tg-ripple{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,255,255,.72);transform:scale(0);opacity:0;animation:tgRipple 5.15s linear infinite}
-@keyframes tgTap{
-  0%{transform:translate(0,0)}
-  6.5%{transform:translate(8px,8px)}
-  10.7%{transform:translate(0,0)}
-  17.1%{transform:translate(8px,8px)}
-  21.4%{transform:translate(0,0)}
-  27.8%{transform:translate(8px,8px)}
-  32.0%{transform:translate(0,0)}
-  100%{transform:translate(0,0)}
-}
-@keyframes tgRipple{
-  0%{transform:scale(0);opacity:.5}
-  5.2%{transform:scale(.53);opacity:.5}
-  9.7%{transform:scale(1);opacity:0}
-  10.7%{transform:scale(0);opacity:.5}
-  15.9%{transform:scale(.53);opacity:.5}
-  20.4%{transform:scale(1);opacity:0}
-  21.4%{transform:scale(0);opacity:.5}
-  26.6%{transform:scale(.53);opacity:.5}
-  31.0%{transform:scale(1);opacity:0}
-  32.0%,100%{transform:scale(0);opacity:0}
-}
+@media (prefers-reduced-motion:reduce){.smart-kap-popup__confirm::before{animation:none;display:none}}
+/* actionSlot(指)。本家 TikTok の BaseHand Lottie を /tiktok-hand.json に置き、
+   /lottie_svg.min.js で再生する(REPORT_2.md:1cycle=43F@60fps=0.717s、画像87x87の
+   PNGをJSON内に base64 埋め込み、3cycle→fadeOut200ms→wait2600ms→fadeIn200msを
+   BaseHandコンポーネントが制御。下のJSで同じ遷移を再現)。 */
+.tg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%) translate(40px,0);pointer-events:none;z-index:3;opacity:0;transition:opacity .2s linear;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
+.tg.v{opacity:1}
+.tg svg{width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){.tg{display:none}}
 </style></head><body>
 <div class="s">
   <div class="bg"><img src="${bg}" alt=""></div>
@@ -323,10 +301,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
       <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
       <div class="ma">
         <a href="${tkUrl}" class="bo smart-kap-popup__confirm" target="_top" rel="noreferrer noopener" data-e2e="bottom-cta-confirm-btn"><span>TikTokを開く</span></a>
-        <div class="tg" aria-hidden="true">
-          <span class="tg-ripple"></span>
-          <img class="tg-hand" src="/hand-tap.png" alt="">
-        </div>
+        <div class="tg" id="tiktokHand" aria-hidden="true"></div>
       </div>
     </section>
   </div>
@@ -336,6 +311,40 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 <script>
 function setVh(){document.documentElement.style.setProperty('--vh',window.innerHeight*0.01+'px')}
 setVh();addEventListener('resize',setVh);addEventListener('orientationchange',setVh);
+/* 本家 BaseHand(fyp-popup-solo-action のactionSlot)と同じライフサイクルを再生する:
+   loop:false, autoplay:true で読み込み → 完了ごとに再再生し、oneCycleTime=3 回で停止
+   → fadeOut(opacity .2s) → wait 2600ms → fadeIn(.2s) → 再び play を 3 回、を無限に繰り返す。
+   再生/フェードが被らないように、各状態の間でちゃんと待ってから次へ進む。 */
+(function(){
+  var host=document.getElementById('tiktokHand');
+  if(!host)return;
+  var ONE_CYCLE_TIME=3, FADE_MS=200, WAIT_MS=2600;
+  function loadScript(src){
+    return new Promise(function(resolve,reject){
+      var s=document.createElement('script');
+      s.src=src;s.async=true;s.onload=resolve;s.onerror=reject;
+      document.head.appendChild(s);
+    });
+  }
+  loadScript('/lottie_svg.min.js').then(function(){return fetch('/tiktok-hand.json');})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(data){
+      if(!data||!window.lottie)return;
+      var anim=window.lottie.loadAnimation({container:host,renderer:'svg',loop:false,autoplay:false,animationData:data});
+      var played=0, state='idle';
+      anim.addEventListener('complete',function(){
+        played++;
+        if(played<ONE_CYCLE_TIME){anim.goToAndPlay(0,true);}
+        else{state='fadingOut';host.classList.remove('v');setTimeout(function(){
+          state='waiting';setTimeout(function(){
+            state='fadingIn';host.classList.add('v');played=0;anim.goToAndPlay(0,true);
+          },WAIT_MS);
+        },FADE_MS);}
+      });
+      host.classList.add('v');anim.goToAndPlay(0,true);
+    })
+    .catch(function(){});
+})();
 (function(){
   var cover=document.getElementById('loadingCover');
   var imgs=Array.prototype.slice.call(document.querySelectorAll('.s img'));

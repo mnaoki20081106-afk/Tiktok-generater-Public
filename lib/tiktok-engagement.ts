@@ -40,11 +40,13 @@ export function createTikTokEngagementCounts(
   const safeLikes = clamp(Math.round(Number.isFinite(likes) ? likes : 0), 0, TIKTOK_LIKE_MAX);
   return {
     likes: safeLikes,
-    // いいねを基準にした派生比率のランダム幅を 3 倍に拡張 (中央値は維持)。
-    // 旧: comments 8-12% / saves 80-120% / shares 5-7% → 新: 4-16% / 40-160% / 3-9%
-    comments: Math.round(safeLikes * randomBetween(0.04, 0.16, random)),
-    saves: Math.round(safeLikes * randomBetween(0.4, 1.6, random)),
-    shares: Math.round(safeLikes * randomBetween(0.03, 0.09, random)),
+    // いいね基準の派生比率ランダム幅を (#131 の 3 倍からさらに) 7 倍に拡張。
+    // 各中央値を保ったまま、総幅を 7 倍 (半幅 7 倍) に広げ、下端は 0 でクランプする。
+    // 旧 (#131): comments 4-16% / saves 40-160% / shares 3-9%
+    // 新: comments 0-52% / saves 0-310% / shares 0-27%
+    comments: Math.round(safeLikes * randomBetween(0, 0.52, random)),
+    saves: Math.round(safeLikes * randomBetween(0, 3.1, random)),
+    shares: Math.round(safeLikes * randomBetween(0, 0.27, random)),
   };
 }
 

@@ -194,7 +194,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
    - モーダルは max-width 340 / 角丸 16 / 影 0 8 28 rgba(0,0,0,.16)
    - 左上の X ボタンはオーバーレイ側に出す(モーダル内ではない)
    - モーダル先頭はアイコン36px+「TikTok」ラベルの横並び、本文は左寄せ
-   - CTA は 54px 高・角丸 12・fe2c55、::before で smart-kap-popup-shimmer を回す
+   - CTA は 54px 高・角丸 12・fe2c55 (shimmer アニメーションは本家デフォルトOFF=なし)
    - 指は CSS だけで Lottie を近似(43フレーム≈0.72秒を1サイクル、3回で約2.15秒
      再生 → フェード → 2.6秒待機 → 再開 の循環を5.48秒周期にまとめる)。
      往路で手が右下にずれ、戻ってくるタイミングで白い波紋が広がって消える。 */
@@ -214,21 +214,16 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 .smart-kap-popup__confirm,.bo{display:block;width:100%;min-height:54px;padding:14px;color:#fff;background:#fe2c55;font-size:17px;line-height:24px;font-weight:600;text-align:center;text-decoration:none;border:0;border-radius:12px;position:relative;overflow:hidden;cursor:pointer}
 .bo>span{position:relative;z-index:2}
 .bo:active{opacity:.9}
-@keyframes smart-kap-popup-shimmer{0%{transform:translate(-50%,-50%) scale(.12);opacity:.8}35%{transform:translate(-50%,-50%) scale(1);opacity:.4}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
-.smart-kap-popup__confirm::before{content:"";position:absolute;top:50%;left:50%;z-index:1;width:100%;aspect-ratio:1;border-radius:50%;background:transparent;box-shadow:0 0 0 16px rgba(255,255,255,.45);filter:blur(6px);transform:translate(-50%,-50%) scale(.12);transform-origin:center center;pointer-events:none;animation:smart-kap-popup-shimmer 2s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.smart-kap-popup__confirm::before{animation:none;display:none}}
-/* actionSlot。本家の構造:
-   <div style="position:relative">   ← #confirm-button-location、CTA の直後の兄弟
-     <div style="position:absolute;right:0;top:0;width:74;height:74;opacity:0/1 (transition opacity 200ms linear)">
-       <div style="width:100%;height:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))">
-         lottie svg
-       </div>
-     </div>
-   </div>
-   残リモート設定 (SmartLottieHandSetting): lottieWidth/Height=74px, loopNumbersInOneCycle=3,
-   lottieFadeTime=200, lottieTransition="opacity 200ms linear", animationData:{} → 埋め込みデフォルト */
-.tg-wrap{position:relative;z-index:3}
-.tg{position:absolute;right:0;top:0;width:74px;height:74px;opacity:0;transition:opacity 200ms linear;pointer-events:none}
+/* actionSlot。本家のリモートポップアップ経路の構造:
+   .ma が position:relative; width:100% の共通アンカーで、その直下に
+   CTA と lottie が兄弟として入る。lottie は absolute right:0 top:0。
+   → top:0 の基準は「CTA の下端」ではなく「アンカー上端 ≒ CTA 上端」。
+   指 lottie (74×74) の中で手の見た目は約35×33・左下寄りに描画されるため、
+   指先は CTA 右下端から左上 48-54px 付近に落ち、CTA ボタンの内側で揺れる。
+   残リモート設定 (SmartLottieHandSetting): lottieWidth/Height=74px,
+   loopNumbersInOneCycle=3, lottieFadeTime=200,
+   lottieTransition="opacity 200ms linear", animationData:{} → 埋め込みデフォルト。 */
+.tg{position:absolute;right:0;top:0;width:74px;height:74px;opacity:0;transition:opacity 200ms linear;pointer-events:none;z-index:3}
 .tg-inner{width:100%;height:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
 .tg-inner svg{width:100%;height:100%;display:block}
 @media (prefers-reduced-motion:reduce){.tg{display:none}}
@@ -308,9 +303,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
       <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
       <div class="ma">
         <a href="${tkUrl}" class="bo smart-kap-popup__confirm" target="_top" rel="noreferrer noopener" data-e2e="bottom-cta-confirm-btn"><span>TikTokを開く</span></a>
-        <div class="tg-wrap" id="confirm-button-location">
-          <div class="tg" id="tiktokHand" aria-hidden="true"><div class="tg-inner" id="tiktokHandInner"></div></div>
-        </div>
+        <div class="tg" id="tiktokHand" aria-hidden="true"><div class="tg-inner" id="tiktokHandInner"></div></div>
       </div>
     </section>
   </div>

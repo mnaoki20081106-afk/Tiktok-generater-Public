@@ -2557,10 +2557,8 @@ export function DashboardForm({
                 <p className={styles.pMd}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
                 <div className={styles.pMa}>
                   <div className={styles.pBo}><span>TikTokを開く</span></div>
-                  <div className={styles.pTgWrap}>
-                    <div className={styles.pTg} data-id="floatHand" aria-hidden="true">
-                      <div className={styles.pTgInner} data-id="floatHandInner"></div>
-                    </div>
+                  <div className={styles.pTg} data-id="floatHand" aria-hidden="true">
+                    <div className={styles.pTgInner} data-id="floatHandInner"></div>
                   </div>
                 </div>
               </div>

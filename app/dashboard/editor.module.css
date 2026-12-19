@@ -306,30 +306,36 @@
   justify-content: space-between;
   gap: 8px;
 }
-/* プレビュー左上の誘導ダイアログ用ピル2個 (バージョン切替 / プレビュー表示切替)。
-   背景画像を変更ボタンと同じ丸ピル形状で、少しだけ目立たない (低彩度・細字) にする。 */
+/* 誘導ダイアログ操作: 新旧切替 と プレビュー表示切替 を 1 つのセグメント型ピルに
+   繋げて配置する。プレビュー ON 時はシアンに光って状態が一目で分かる。
+   新旧切替はプレビュー状態にかかわらずいつでも押せる。 */
 .floatActions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 28px;
+  border: 1px solid rgba(103, 232, 249, .32);
+  border-radius: 999px;
+  background: rgba(8, 47, 73, .55);
+  overflow: hidden;
 }
 .floatPill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid rgba(103, 232, 249, .32);
-  border-radius: 999px;
-  background: rgba(8, 47, 73, .55);
+  padding: 0 11px;
+  border: 0;
+  background: transparent;
   color: rgba(231, 251, 255, .85);
   font-size: 10px;
   font-weight: 500;
   cursor: pointer;
 }
+.floatPill + .floatPill {
+  border-left: 1px solid rgba(103, 232, 249, .28);
+}
 .floatPill:hover {
-  border-color: rgba(103, 232, 249, .6);
   color: #e7fbff;
+  background: rgba(103, 232, 249, .08);
 }
 .floatPillLabel {
   color: rgba(231, 251, 255, .55);
@@ -338,9 +344,20 @@
   font-weight: 700;
   color: #e7fbff;
 }
+/* プレビュー ON 時: 内部塗り + シアンの光。右側だけ光らせたいので、ピル個別に当てる。 */
 .floatPill[aria-pressed="true"] {
-  background: linear-gradient(135deg, rgba(14, 116, 144, .75), rgba(8, 47, 73, .85));
-  border-color: rgba(165, 243, 252, .7);
+  background: linear-gradient(135deg, rgba(14, 116, 144, .9), rgba(8, 145, 178, .8));
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(165, 243, 252, .5),
+    0 0 10px rgba(103, 232, 249, .55),
+    0 0 22px rgba(103, 232, 249, .3);
+}
+.floatPill[aria-pressed="true"] .floatPillLabel,
+.floatPill[aria-pressed="true"] .floatPillValue { color: #fff; }
+/* ON 時、外側のセグメント枠もシアンを強める (プレビューONが光って見えるように) */
+.floatActions:has(.floatPill[aria-pressed="true"]) {
+  border-color: rgba(165, 243, 252, .55);
 }
 .floatPillValueOn { display: none; }
 .floatPillValueOff { display: inline; }

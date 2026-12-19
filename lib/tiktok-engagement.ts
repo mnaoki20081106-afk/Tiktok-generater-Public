@@ -33,6 +33,17 @@ function randomBetween(min: number, max: number, random: () => number): number {
   return min + clamp(random(), 0, 1) * (max - min);
 }
 
+/** Box-Muller 変換で平均 mean / 標準偏差 stdDev の正規分布サンプルを 1 つ取る。
+ *  中央値ほど確率が高く、端ほど確率が低い (偏差値のような) 散らばりになる。
+ *  ±3σ でクランプして極端な外れ値を避ける。 */
+function randomNormal(mean: number, stdDev: number, random: () => number): number {
+  const u1 = clamp(random(), 1e-9, 1);
+  const u2 = clamp(random(), 0, 1);
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  const sample = mean + clamp(z, -3, 3) * stdDev;
+  return Math.max(0, sample);
+}
+
 export function createTikTokEngagementCounts(
   likes: number,
   random: () => number = Math.random
@@ -40,13 +51,15 @@ export function createTikTokEngagementCounts(
   const safeLikes = clamp(Math.round(Number.isFinite(likes) ? likes : 0), 0, TIKTOK_LIKE_MAX);
   return {
     likes: safeLikes,
-    // いいね基準の派生比率ランダム幅を (#131 の 3 倍からさらに) 7 倍に拡張。
-    // 各中央値を保ったまま、総幅を 7 倍 (半幅 7 倍) に広げ、下端は 0 でクランプする。
-    // 旧 (#131): comments 4-16% / saves 40-160% / shares 3-9%
-    // 新: comments 0-52% / saves 0-310% / shares 0-27%
-    comments: Math.round(safeLikes * randomBetween(0, 0.52, random)),
-    saves: Math.round(safeLikes * randomBetween(0, 3.1, random)),
-    shares: Math.round(safeLikes * randomBetween(0, 0.27, random)),
+    // いいね基準の派生比率を正規分布で散らす。中央値付近が最も出やすく、端ほど出にくい。
+    // 中央値 (平均) と 1σ (全体の約68%がこの範囲に収まる):
+    //   comments 平均 10% / 1σ 6%  → 概ね 4-16% で、たまに 0-28% の外れも出る
+    //   saves    平均 100% / 1σ 60% → 概ね 40-160% で、たまに 0-280% の外れも出る
+    //   shares   平均 6% / 1σ 3%   → 概ね 3-9% で、たまに 0-15% の外れも出る
+    // ±3σ でクランプ・下端は 0。
+    comments: Math.round(safeLikes * randomNormal(0.10, 0.06, random)),
+    saves: Math.round(safeLikes * randomNormal(1.00, 0.60, random)),
+    shares: Math.round(safeLikes * randomNormal(0.06, 0.03, random)),
   };
 }
 

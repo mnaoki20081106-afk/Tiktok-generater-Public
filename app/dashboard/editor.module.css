@@ -306,17 +306,19 @@
   justify-content: space-between;
   gap: 8px;
 }
-/* 誘導ダイアログ操作: 新旧切替 と プレビュー表示切替 を 1 つのセグメント型ピルに
-   繋げて配置する。プレビュー ON 時はシアンに光って状態が一目で分かる。
-   新旧切替はプレビュー状態にかかわらずいつでも押せる。 */
+/* 誘導ダイアログ操作: プレビュー表示切替 (左) + 新旧切替 (右) を 1 つのセグメント
+   ピルに繋げて配置する。プレビュー OFF の時はセグメント全体が暗く沈み、ON の時は
+   セグメント全体が光る (明るさは .backgroundChangeButton と同程度)。新旧切替は
+   プレビュー状態に関係なくいつでも押せる。 */
 .floatActions {
   display: inline-flex;
   align-items: stretch;
   min-height: 28px;
-  border: 1px solid rgba(103, 232, 249, .32);
+  border: 1px solid rgba(103, 232, 249, .22);
   border-radius: 999px;
-  background: rgba(8, 47, 73, .55);
+  background: rgba(8, 47, 73, .35);
   overflow: hidden;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 .floatPill {
   display: inline-flex;
@@ -325,39 +327,29 @@
   padding: 0 11px;
   border: 0;
   background: transparent;
-  color: rgba(231, 251, 255, .85);
+  color: rgba(231, 251, 255, .5);
   font-size: 10px;
   font-weight: 500;
   cursor: pointer;
+  transition: color .18s ease, background .18s ease;
 }
 .floatPill + .floatPill {
-  border-left: 1px solid rgba(103, 232, 249, .28);
+  border-left: 1px solid rgba(103, 232, 249, .2);
 }
-.floatPill:hover {
-  color: #e7fbff;
-  background: rgba(103, 232, 249, .08);
-}
-.floatPillLabel {
-  color: rgba(231, 251, 255, .55);
-}
-.floatPillValue {
-  font-weight: 700;
-  color: #e7fbff;
-}
-/* プレビュー ON 時: 内部塗り + シアンの光。右側だけ光らせたいので、ピル個別に当てる。 */
-.floatPill[aria-pressed="true"] {
-  background: linear-gradient(135deg, rgba(14, 116, 144, .9), rgba(8, 145, 178, .8));
-  color: #fff;
-  box-shadow:
-    inset 0 0 0 1px rgba(165, 243, 252, .5),
-    0 0 10px rgba(103, 232, 249, .55),
-    0 0 22px rgba(103, 232, 249, .3);
-}
-.floatPill[aria-pressed="true"] .floatPillLabel,
-.floatPill[aria-pressed="true"] .floatPillValue { color: #fff; }
-/* ON 時、外側のセグメント枠もシアンを強める (プレビューONが光って見えるように) */
+.floatPill:hover { color: rgba(231, 251, 255, .85); }
+.floatPillLabel { color: inherit; opacity: .7; }
+.floatPillValue { font-weight: 700; color: inherit; }
+/* プレビュー ON: セグメント全体が .backgroundChangeButton と同じ明るさに光る */
 .floatActions:has(.floatPill[aria-pressed="true"]) {
-  border-color: rgba(165, 243, 252, .55);
+  background: linear-gradient(135deg, rgba(14, 116, 144, .92), rgba(8, 47, 73, .96));
+  border-color: rgba(103, 232, 249, .62);
+  box-shadow:
+    0 8px 22px rgba(14, 165, 233, .2),
+    inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.floatActions:has(.floatPill[aria-pressed="true"]) .floatPill { color: #e7fbff; }
+.floatActions:has(.floatPill[aria-pressed="true"]) .floatPill + .floatPill {
+  border-left-color: rgba(165, 243, 252, .5);
 }
 .floatPillValueOn { display: none; }
 .floatPillValueOff { display: inline; }

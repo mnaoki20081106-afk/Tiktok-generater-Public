@@ -422,45 +422,43 @@
   font-size: 12px;
   text-align: center;
 }
-/* 誘導ダイアログの設定カード: 同じ列に並ぶ .piRow・.zoomRow と同じトーン
-   (黒 #1a1a1a / white 10% ボーダー / white 50% 本文) に合わせる。
-   チェックボックス行ではないことは、見出し + 内側の行構造 + プレビュートグルを
-   押しボタン (select と同じフォームコントロール族) にすることで区別する。 */
+/* 誘導ダイアログカード: リンクカードモードの .youtubeAutoPanel (「サイトをコピー」など)
+   と同じシアンの枠のパネル。編集項目 (.piRow チェックボックス行) とは枠の色・角丸・
+   背景グラデで明確に別物に見える。 */
 .floatCard {
   width: 300px;
-  background: #1a1a1a;
-  border-radius: 10px;
-  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, .5);
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(103, 232, 249, .18);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(8, 47, 73, .64), rgba(15, 23, 42, .72));
 }
 .floatCardHead {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 .floatCardHead strong {
-  font-size: 12px;
+  color: #e6fbff;
+  font-size: 14px;
   font-weight: 600;
-  color: #fff;
 }
 .floatCardHead span {
-  font-size: 10px;
-  color: rgba(255, 255, 255, .4);
-  line-height: 1.4;
+  color: rgba(255, 255, 255, .62);
+  font-size: 11px;
+  line-height: 1.55;
 }
 .floatCardBody {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .floatRowItem {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 .floatRowLabel {
   display: flex;
@@ -469,42 +467,42 @@
   gap: 8px;
 }
 .floatRowLabel > span {
-  font-size: 11px;
   color: rgba(255, 255, 255, .72);
+  font-size: 11px;
 }
 .floatRowLabel em {
   font-style: normal;
-  font-size: 9px;
-  color: rgba(255, 255, 255, .3);
+  color: rgba(200, 244, 255, .45);
+  font-size: 10px;
 }
 .floatVersionSelect {
   width: 100%;
-  background: #2a2a2a;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: 6px;
-  color: #fff;
-  padding: 5px 6px;
-  font-size: 11px;
+  height: 36px;
+  padding: 0 8px;
+  background: rgba(15, 23, 42, .55);
+  border: 1px solid rgba(103, 232, 249, .22);
+  border-radius: 10px;
+  color: #e6fbff;
+  font-size: 12px;
 }
-/* プレビュー表示トグル: 同じカード内の select と並ぶため、見た目も select と
-   同族のフォームコントロールに揃える。オン時はピンクのアクセントで状態を示す。 */
 .floatPreviewBtn {
   width: 100%;
-  padding: 5px 6px;
-  background: #2a2a2a;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: 6px;
-  color: rgba(255, 255, 255, .72);
-  font-size: 11px;
+  height: 36px;
+  padding: 0 10px;
+  background: rgba(15, 23, 42, .55);
+  border: 1px solid rgba(103, 232, 249, .22);
+  border-radius: 10px;
+  color: #c8f4ff;
+  font-size: 12px;
   cursor: pointer;
   text-align: center;
 }
 .floatPreviewBtn:hover {
-  border-color: rgba(255, 255, 255, .18);
+  border-color: rgba(103, 232, 249, .45);
 }
 .floatPreviewBtn[aria-pressed="true"] {
-  background: rgba(254, 44, 85, .14);
-  border-color: rgba(254, 44, 85, .55);
+  background: rgba(8, 145, 178, .35);
+  border-color: rgba(103, 232, 249, .7);
   color: #fff;
 }
 .floatPreviewBtnOn { display: none; }

@@ -2626,6 +2626,9 @@ export function DashboardForm({
               <label className={styles.fl}>TikTok Liteの招待リンク(タップ後に開くリンク)</label>
               <input type="url" data-id="tiktokUrl" placeholder="https://lite.tiktok.com/t/..." />
             </div>
+          </div>
+          <div className={styles.card}>
+            <div className={styles.sec}>OGP設定</div>
             <div className={styles.field} data-id="ogpCardUrlField" hidden>
               <div className={styles.youtubeAutoPanel}>
                 <strong>OGPをコピー</strong>

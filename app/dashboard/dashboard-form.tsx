@@ -2708,8 +2708,13 @@ export function DashboardForm({
               「編集項目」ではなく「プレビュー + 設定の棚」であることを分かる形にする。 */}
           <div className={styles.floatCard}>
             <div className={styles.floatCardHead}>
-              <strong>誘導ダイアログ</strong>
-              <span>「アプリで続きを見る」モーダル。公開ページでは常に出ます。</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+                <path fill="currentColor" d="M8 3C4.5 3 1.73 5.11.46 7.65a1 1 0 0 0 0 .7C1.73 10.89 4.5 13 8 13s6.27-2.11 7.54-4.65a1 1 0 0 0 0-.7C14.27 5.11 11.5 3 8 3Zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm0-5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/>
+              </svg>
+              <div className={styles.floatCardHeadText}>
+                <strong>誘導ダイアログ</strong>
+                <span>「アプリで続きを見る」モーダル。公開ページでは常に出ます。</span>
+              </div>
             </div>
             <div className={styles.floatCardBody}>
               <div className={styles.floatRowItem}>

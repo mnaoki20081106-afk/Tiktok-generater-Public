@@ -188,47 +188,66 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 .nav-item .nav-label{font-size:11px;font-weight:500}
 .nav-plus{flex:1;display:flex;align-items:center;justify-content:center}
 .nav-plus svg{width:58px;height:38px}
-.ov{position:absolute;inset:0;background:rgba(0,0,0,0.62);z-index:3001;display:flex;align-items:center;justify-content:center;padding:0 20px;animation:ovIn .5s cubic-bezier(.075,.82,.165,1)}
+/* 本家TikTokの "Get the full app experience" モーダルに合わせる(REPORT_2.md に
+    実物の DOM・CSS・Lottie を書き出してある)。要点:
+   - オーバーレイは rgba(0,0,0,.85)、モーダル中央、上下 padding に safe-area 足す
+   - モーダルは max-width 340 / 角丸 16 / 影 0 8 28 rgba(0,0,0,.16)
+   - 左上の X ボタンはオーバーレイ側に出す(モーダル内ではない)
+   - モーダル先頭はアイコン36px+「TikTok」ラベルの横並び、本文は左寄せ
+   - CTA は 54px 高・角丸 12・fe2c55、::before で smart-kap-popup-shimmer を回す
+   - 指は CSS だけで Lottie を近似(43フレーム≈0.72秒を1サイクル、3回で約2.15秒
+     再生 → フェード → 2.6秒待機 → 再開 の循環を5.48秒周期にまとめる)。
+     往路で手が右下にずれ、戻ってくるタイミングで白い波紋が広がって消える。 */
+.ov{position:absolute;inset:0;background:rgba(0,0,0,.85);z-index:3001;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px));animation:ovIn .5s cubic-bezier(.075,.82,.165,1)}
 @keyframes ovIn{from{opacity:0}to{opacity:1}}
-.mc{background:#fff;border-radius:12px;width:100%;max-width:336px;box-shadow:0 4px 24px rgba(0,0,0,0.3);animation:fu .3s cubic-bezier(.075,.82,.165,1)}
-@keyframes fu{from{opacity:0;transform:scale(.1)}to{opacity:1;transform:scale(1)}}
-.mb{padding:28px 24px 0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
-.mi{width:60px;height:60px;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.bl{position:absolute;top:calc(16px + env(safe-area-inset-top, 0px));inset-inline-start:16px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);background:transparent;border:0;cursor:pointer;z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));text-decoration:none}
+.bl svg{width:16px;height:16px}
+.mc{position:relative;background:#fff;border-radius:16px;width:min(340px, 100%);padding:20px;color:#161823;box-shadow:0 8px 28px rgba(0,0,0,.16);animation:fu .35s cubic-bezier(.075,.82,.165,1);text-align:left}
+@keyframes fu{0%{opacity:0;transform:scale(0)}14.5%{opacity:1;transform:scale(.684)}27.4%{transform:scale(.947)}53.2%{transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.mh{display:flex;align-items:center;gap:10px}
+.mi{width:36px;height:36px;border-radius:9px;overflow:hidden;flex:0 0 auto}
 .mi img{width:100%;height:100%;object-fit:cover;display:block}
-.mt{font-size:17px;font-weight:700;color:#161823;line-height:1.35}
-.md{font-size:13px;color:rgba(22,24,35,.7);line-height:1.55}
-.ma{padding:18px 20px 22px;display:flex;flex-direction:column;align-items:center;position:relative}
-.bo{display:block;width:100%;padding:13px 0;background:#fe2c55;color:#fff;font-size:16px;font-weight:700;border:none;border-radius:4px;text-align:center;text-decoration:none;cursor:pointer;box-shadow:0 2px 8px rgba(254,44,85,.35);transition:opacity .15s}
-.bo:active{opacity:.82}
-.bl{display:block;width:100%;padding:12px 0 0;background:none;border:none;color:rgba(22,24,35,.55);font-size:15px;cursor:pointer;text-align:center;text-decoration:none}
-.tg{position:absolute;right:38px;top:28px;width:44px;height:44px;pointer-events:none;z-index:5}
-.tg-ripple{position:absolute;left:5px;top:4px;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#FA95A8;transform:scale(0);opacity:0;animation:tgRipple 5.5s cubic-bezier(.4,0,.2,1) infinite}
-.tg-hand{position:absolute;left:0;top:0;width:44px;height:44px;display:block;filter:drop-shadow(0 2px 5px rgba(0,0,0,.25));animation:tgTap 5.5s cubic-bezier(.4,0,.2,1) infinite}
+.ml{font-size:15px;line-height:20px;font-weight:600;color:#161823}
+.mt{margin:14px 0 0;font-size:18px;line-height:24px;font-weight:600;color:#161823}
+.md{margin:8px 0 0;font-size:15px;line-height:21px;color:rgba(22,24,35,.72)}
+.ma{margin-top:18px;position:relative}
+.smart-kap-popup__confirm,.bo{display:block;width:100%;min-height:54px;padding:14px;color:#fff;background:#fe2c55;font-size:17px;line-height:24px;font-weight:600;text-align:center;text-decoration:none;border:0;border-radius:12px;position:relative;overflow:hidden;cursor:pointer}
+.bo>span{position:relative;z-index:2}
+.bo:active{opacity:.9}
+@keyframes smart-kap-popup-shimmer{0%{transform:translate(-50%,-50%) scale(.12);opacity:.8}35%{transform:translate(-50%,-50%) scale(1);opacity:.4}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.smart-kap-popup__confirm::before{content:"";position:absolute;top:50%;left:50%;z-index:1;width:100%;aspect-ratio:1;border-radius:50%;background:transparent;box-shadow:0 0 0 16px rgba(255,255,255,.45);filter:blur(6px);transform:translate(-50%,-50%) scale(.12);transform-origin:center center;pointer-events:none;animation:smart-kap-popup-shimmer 2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.smart-kap-popup__confirm::before{animation:none;display:none}.tg{display:none}}
+/* actionSlot(指) はボタンの直後、ボタンの中央あたりに重なる位置に置く。
+    Lottie の BaseHand: 1サイクル=43フレーム(0.717s)、往復1周=20F前進+13F待機で簡易化、
+    3サイクル再生→フェードアウト→2.6s待ち→フェードイン の循環を5.48sに畳んだ。 */
+.tg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%) translate(40px,0);pointer-events:none;z-index:3;animation:tgCycle 5.48s linear infinite;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
+@keyframes tgCycle{0%,39.2%{opacity:1}43%{opacity:0}90.5%{opacity:0}94.4%{opacity:1}100%{opacity:1}}
+.tg-hand{position:absolute;left:0;top:0;width:54px;height:54px;display:block;animation:tgTap 5.48s cubic-bezier(.33,0,.67,1) infinite}
+.tg-ripple{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,255,255,.72);transform:scale(0);opacity:0;animation:tgRipple 5.48s cubic-bezier(0,1,.999,0) infinite}
 @keyframes tgTap{
-  0%{transform:translate(0,0) scale(1);opacity:1}
-  4%{transform:translate(10px,12px) scale(.92)}
-  9%{transform:translate(0,0) scale(1)}
-  13%{transform:translate(0,0) scale(1)}
-  17%{transform:translate(10px,12px) scale(.92)}
-  22%{transform:translate(0,0) scale(1)}
-  26%{transform:translate(0,0) scale(1)}
-  30%{transform:translate(10px,12px) scale(.92)}
-  35%{transform:translate(0,0) scale(1);opacity:1}
-  40%{opacity:0}
-  97%{opacity:0}
-  100%{transform:translate(0,0) scale(1);opacity:1}
+  0%{transform:translate(0,0)}
+  2.2%{transform:translate(5.5px,5.5px)}
+  4.4%{transform:translate(0,0)}
+  13.1%{transform:translate(0,0)}
+  15.3%{transform:translate(5.5px,5.5px)}
+  17.5%{transform:translate(0,0)}
+  26.3%{transform:translate(0,0)}
+  28.5%{transform:translate(5.5px,5.5px)}
+  30.7%{transform:translate(0,0)}
+  39.2%{transform:translate(0,0)}
+  100%{transform:translate(0,0)}
 }
 @keyframes tgRipple{
-  0%,2%{transform:scale(0);opacity:0}
-  4%{transform:scale(.4);opacity:1}
-  11%{transform:scale(2.6);opacity:0}
-  13%,15%{transform:scale(0);opacity:0}
-  17%{transform:scale(.4);opacity:1}
-  24%{transform:scale(2.6);opacity:0}
-  26%,28%{transform:scale(0);opacity:0}
-  30%{transform:scale(.4);opacity:1}
-  37%{transform:scale(2.6);opacity:0}
-  100%{transform:scale(0);opacity:0}
+  0%{transform:scale(0);opacity:.5}
+  2.9%{transform:scale(.5);opacity:.5}
+  5.5%{transform:scale(1);opacity:0}
+  13.1%{transform:scale(0);opacity:.5}
+  16%{transform:scale(.5);opacity:.5}
+  18.6%{transform:scale(1);opacity:0}
+  26.3%{transform:scale(0);opacity:.5}
+  29.1%{transform:scale(.5);opacity:.5}
+  31.8%{transform:scale(1);opacity:0}
+  39.2%,100%{transform:scale(0);opacity:0}
 }
 </style></head><body>
 <div class="s">
@@ -293,22 +312,25 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
     </div>
   </div>
 
-  <div class="ov" id="ov">
-    <div class="mc">
-      <div class="mb">
+  <div class="ov" id="ov" role="presentation">
+    <a href="${tkUrl}" class="bl" target="_top" rel="noreferrer noopener" aria-label="閉じる">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
+    </a>
+    <section class="mc" role="dialog" aria-modal="true">
+      <div class="mh">
         <div class="mi"><img src="${icon}" alt=""></div>
-        <p class="mt">アプリで全機能をお試しください</p>
-        <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
+        <span class="ml">TikTok</span>
       </div>
+      <h2 class="mt">アプリで全機能をお試しください</h2>
+      <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
       <div class="ma">
-        <a href="${tkUrl}" class="bo" target="_top" rel="noreferrer noopener">TikTokを開く</a>
-        <a href="${tkUrl}" class="bl" target="_top" rel="noreferrer noopener">後で</a>
+        <a href="${tkUrl}" class="bo smart-kap-popup__confirm" target="_top" rel="noreferrer noopener" data-e2e="bottom-cta-confirm-btn"><span>TikTokを開く</span></a>
         <div class="tg" aria-hidden="true">
           <span class="tg-ripple"></span>
           <img class="tg-hand" src="/hand-tap.png" alt="">
         </div>
       </div>
-    </div>
+    </section>
   </div>
 
   <div class="loading-cover" id="loadingCover"></div>

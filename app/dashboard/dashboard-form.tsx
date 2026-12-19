@@ -2485,19 +2485,26 @@ export function DashboardForm({
             </div>
 
             <div className={`${styles.pOv} ${styles.tiktokOnly}`} data-id="floatPreview">
+              <button type="button" className={styles.pBl} data-id="floatLater" aria-label="閉じる">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/></svg>
+              </button>
               <div className={styles.pMc}>
-                <div className={styles.pMb}>
+                <div className={styles.pMh}>
                   <div className={styles.pMi} data-id="previewIconArea">
                     <span data-id="previewIconPlaceholder">＋</span>
                     <img data-id="previewIconImg" style={{ display: 'none' }} alt="" />
                     <div className={styles.pMiBadge}>変更</div>
                   </div>
-                  <p className={styles.pMt}>アプリで全機能をお試しください</p>
-                  <p className={styles.pMd}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
+                  <span className={styles.pMl}>TikTok</span>
                 </div>
+                <p className={styles.pMt}>アプリで全機能をお楽しみください</p>
+                <p className={styles.pMd}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
                 <div className={styles.pMa}>
-                  <div className={styles.pBo}>TikTokを開く</div>
-                  <button type="button" className={styles.pBl} data-id="floatLater">後で</button>
+                  <div className={styles.pBo}><span>TikTokを開く</span></div>
+                  <div className={styles.pTg} aria-hidden="true">
+                    <span className={styles.pTgRipple}></span>
+                    <img className={styles.pTgHand} src="/hand-tap.png" alt="" />
+                  </div>
                 </div>
               </div>
             </div>

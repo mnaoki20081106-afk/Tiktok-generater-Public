@@ -426,40 +426,63 @@
   text-align: center;
 }
 
-/* ===== プレビュー内の誘導ダイアログ ===== */
+/* ===== プレビュー内の誘導ダイアログ(本家 fyp-popup-solo-action を REPORT_2.md に沿って再現。
+    公開ページ側 lib/tiktok-viewer.ts の .ov/.mc と同じ構造。プレビューの電話枠が ~300px 幅
+    なので実機から約 0.72 倍に縮める) ===== */
 .pOv {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.62);
+  background: rgba(0, 0, 0, .85);
   z-index: 3001;
   display: none;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  padding: 12px;
 }
 .pOv.visible {
   display: flex;
 }
-.pMc {
-  background: #fff;
-  border-radius: 10px;
-  width: 100%;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-}
-.pMb {
-  padding: 20px 18px 0;
+.pBl {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 10px;
+  width: 30px;
+  height: 30px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, .85);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  z-index: 5;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45));
+}
+.pBl svg {
+  width: 11px;
+  height: 11px;
+}
+.pMc {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  width: min(248px, 100%);
+  padding: 14px;
+  color: #161823;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+  text-align: left;
+}
+.pMh {
+  display: flex;
+  align-items: center;
   gap: 7px;
 }
 .pMi {
-  width: 47px;
-  height: 47px;
-  border-radius: 11px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
   cursor: pointer;
   background: #f2f2f2;
   display: flex;
@@ -469,6 +492,7 @@
   color: rgba(0, 0, 0, .35);
   text-align: center;
   position: relative;
+  flex: 0 0 auto;
 }
 .pMi img {
   width: 100%;
@@ -491,44 +515,142 @@
 .pMi:hover .pMiBadge {
   opacity: 1;
 }
-.pMt {
-  font-size: 13px;
-  font-weight: 700;
+.pMl {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
   color: #161823;
-  line-height: 1.35;
+}
+.pMt {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: #161823;
 }
 .pMd {
-  font-size: 10px;
-  color: rgba(22, 24, 35, .7);
-  line-height: 1.5;
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 15px;
+  color: rgba(22, 24, 35, .72);
 }
 .pMa {
-  padding: 14px 16px 17px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  margin-top: 12px;
+  position: relative;
 }
 .pBo {
   display: block;
   width: 100%;
-  padding: 10px 0;
-  background: #fe2c55;
+  min-height: 38px;
+  padding: 10px;
   color: #fff;
-  font-size: 12.5px;
-  font-weight: 700;
-  border-radius: 4px;
+  background: #fe2c55;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
   text-align: center;
-}
-.pBl {
-  display: block;
-  width: 100%;
-  padding: 9px 0 0;
   border: 0;
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
+}
+.pBo > span {
+  position: relative;
+  z-index: 2;
+}
+.pBo::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
   background: transparent;
-  color: rgba(22, 24, 35, .55);
-  font-size: 11.5px;
-  text-align: center;
-  cursor: pointer;
+  box-shadow: 0 0 0 12px rgba(255, 255, 255, .45);
+  filter: blur(4px);
+  transform: translate(-50%, -50%) scale(.12);
+  pointer-events: none;
+  animation: pShimmer 2s ease-in-out infinite;
+}
+@keyframes pShimmer {
+  0%   { transform: translate(-50%, -50%) scale(.12); opacity: .8; }
+  35%  { transform: translate(-50%, -50%) scale(1);   opacity: .4; }
+  100% { transform: translate(-50%, -50%) scale(1);   opacity: 0;  }
+}
+/* 指 Lottie 近似。REPORT_2.md:
+   - 1サイクル=0.717s (fr60/op43)、押し込み20F=0.333s → 戻し13F=0.217s
+   - oneCycleTime=3 (3回押し)、fade 200ms + wait 2600ms + fade 200ms
+   - 合計 ≈ 0.717*3 + 0.2 + 2.6 + 0.2 = 5.15s
+   以下はこれに合わせた % 時系列。 */
+.pTg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  transform: translate(-50%, -50%) translate(30px, 0);
+  pointer-events: none;
+  z-index: 3;
+  animation: pTgCycle 5.15s linear infinite;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .18));
+}
+.pTgHand {
+  position: absolute;
+  left: 0; top: 0;
+  width: 38px;
+  height: 38px;
+  display: block;
+  animation: pTgTap 5.15s linear infinite;
+}
+.pTgRipple {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 28px; height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .72);
+  transform: scale(0);
+  opacity: 0;
+  animation: pTgRipple 5.15s linear infinite;
+}
+@keyframes pTgCycle {
+  0%    { opacity: 0; }
+  3.9%  { opacity: 1; }   /* fadeIn 200ms */
+  41.7% { opacity: 1; }   /* 3 taps done at ~2.15s */
+  45.6% { opacity: 0; }   /* fadeOut 200ms */
+  100%  { opacity: 0; }
+}
+@keyframes pTgTap {
+  /* 1タップ=押し込み 0.333s + 戻し 0.217s = 0.55s。3回連続。
+     t0=0s start, t1=0.55s, t2=1.10s, t3=1.65s 完了。全長 5.15s。 */
+  0%    { transform: translate(0, 0); }
+  6.5%  { transform: translate(6px, 6px); }   /* push1 end 0.333s */
+  10.7% { transform: translate(0, 0); }       /* return1 end 0.55s */
+  17.1% { transform: translate(6px, 6px); }   /* push2 end 0.883s */
+  21.4% { transform: translate(0, 0); }       /* return2 end 1.10s */
+  27.8% { transform: translate(6px, 6px); }   /* push3 end 1.433s */
+  32.0% { transform: translate(0, 0); }       /* return3 end 1.65s */
+  100%  { transform: translate(0, 0); }
+}
+@keyframes pTgRipple {
+  /* タップ毎に、押し込み中に拡大、着地で消える。
+     opacity 50 を 0.267s hold → 0.5s で 0 へ、scale 0→1 を 0.5s(30F)で。 */
+  0%    { transform: scale(0);    opacity: .5; }
+  5.2%  { transform: scale(.53);  opacity: .5; }
+  9.7%  { transform: scale(1);    opacity: 0;  }
+  10.7% { transform: scale(0);    opacity: .5; }
+  15.9% { transform: scale(.53);  opacity: .5; }
+  20.4% { transform: scale(1);    opacity: 0;  }
+  21.4% { transform: scale(0);    opacity: .5; }
+  26.6% { transform: scale(.53);  opacity: .5; }
+  31.0% { transform: scale(1);    opacity: 0;  }
+  32.0%,100% { transform: scale(0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pBo::before,
+  .pTg { animation: none; display: none; }
 }
 
 .rail {

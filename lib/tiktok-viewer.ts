@@ -217,13 +217,20 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 @keyframes smart-kap-popup-shimmer{0%{transform:translate(-50%,-50%) scale(.12);opacity:.8}35%{transform:translate(-50%,-50%) scale(1);opacity:.4}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 .smart-kap-popup__confirm::before{content:"";position:absolute;top:50%;left:50%;z-index:1;width:100%;aspect-ratio:1;border-radius:50%;background:transparent;box-shadow:0 0 0 16px rgba(255,255,255,.45);filter:blur(6px);transform:translate(-50%,-50%) scale(.12);transform-origin:center center;pointer-events:none;animation:smart-kap-popup-shimmer 2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.smart-kap-popup__confirm::before{animation:none;display:none}}
-/* actionSlot(指)。本家 TikTok の BaseHand Lottie を /tiktok-hand.json に置き、
-   /lottie_svg.min.js で再生する(REPORT_2.md:1cycle=43F@60fps=0.717s、画像87x87の
-   PNGをJSON内に base64 埋め込み、3cycle→fadeOut200ms→wait2600ms→fadeIn200msを
-   BaseHandコンポーネントが制御。下のJSで同じ遷移を再現)。 */
-.tg{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%) translate(40px,0);pointer-events:none;z-index:3;opacity:0;transition:opacity .2s linear;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
-.tg.v{opacity:1}
-.tg svg{width:100%;height:100%;display:block}
+/* actionSlot。本家の構造:
+   <div style="position:relative">   ← #confirm-button-location、CTA の直後の兄弟
+     <div style="position:absolute;right:0;top:0;width:74;height:74;opacity:0/1 (transition opacity 200ms linear)">
+       <div style="width:100%;height:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))">
+         lottie svg
+       </div>
+     </div>
+   </div>
+   残リモート設定 (SmartLottieHandSetting): lottieWidth/Height=74px, loopNumbersInOneCycle=3,
+   lottieFadeTime=200, lottieTransition="opacity 200ms linear", animationData:{} → 埋め込みデフォルト */
+.tg-wrap{position:relative;z-index:3}
+.tg{position:absolute;right:0;top:0;width:74px;height:74px;opacity:0;transition:opacity 200ms linear;pointer-events:none}
+.tg-inner{width:100%;height:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
+.tg-inner svg{width:100%;height:100%;display:block}
 @media (prefers-reduced-motion:reduce){.tg{display:none}}
 </style></head><body>
 <div class="s">
@@ -301,7 +308,9 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
       <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
       <div class="ma">
         <a href="${tkUrl}" class="bo smart-kap-popup__confirm" target="_top" rel="noreferrer noopener" data-e2e="bottom-cta-confirm-btn"><span>TikTokを開く</span></a>
-        <div class="tg" id="tiktokHand" aria-hidden="true"></div>
+        <div class="tg-wrap" id="confirm-button-location">
+          <div class="tg" id="tiktokHand" aria-hidden="true"><div class="tg-inner" id="tiktokHandInner"></div></div>
+        </div>
       </div>
     </section>
   </div>
@@ -311,14 +320,16 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 <script>
 function setVh(){document.documentElement.style.setProperty('--vh',window.innerHeight*0.01+'px')}
 setVh();addEventListener('resize',setVh);addEventListener('orientationchange',setVh);
-/* 本家 BaseHand(fyp-popup-solo-action のactionSlot)と同じライフサイクルを再生する:
-   loop:false, autoplay:true で読み込み → 完了ごとに再再生し、oneCycleTime=3 回で停止
-   → fadeOut(opacity .2s) → wait 2600ms → fadeIn(.2s) → 再び play を 3 回、を無限に繰り返す。
-   再生/フェードが被らないように、各状態の間でちゃんと待ってから次へ進む。 */
+/* BaseHand の状態機械を 8780 モジュール(実コード)そのままに再現する。
+   SmartLottieHandSetting (実配信): oneCycleTime=3, lottieFadeTime=200ms,
+   wait=2600ms (ハードコード), 完了ごとに 100ms 待って goToAndPlay(0)。
+   fadeOut 完了後に lottie を destroy、次サイクルで新規 loadAnimation(autoplay:true)。 */
 (function(){
-  var host=document.getElementById('tiktokHand');
-  if(!host)return;
-  var ONE_CYCLE_TIME=3, FADE_MS=200, WAIT_MS=2600;
+  var inner=document.getElementById('tiktokHandInner');
+  var outer=document.getElementById('tiktokHand');
+  if(!inner||!outer)return;
+  var ONE_CYCLE_TIME=3, FADE_MS=200, WAIT_MS=2600, GAP_MS=100;
+  var anim=null, w=0;
   function loadScript(src){
     return new Promise(function(resolve,reject){
       var s=document.createElement('script');
@@ -326,24 +337,35 @@ setVh();addEventListener('resize',setVh);addEventListener('orientationchange',se
       document.head.appendChild(s);
     });
   }
+  function mount(data){
+    if(anim)return;
+    anim=window.lottie.loadAnimation({container:inner,renderer:'svg',loop:false,autoplay:true,animationData:data});
+    anim.addEventListener('complete',function(){
+      w++;
+      if(w<ONE_CYCLE_TIME){
+        setTimeout(function(){if(anim)anim.goToAndPlay(0,true);},GAP_MS);
+      }else{
+        w=0;
+        // X(): state fadingOut → opacity 0 (CSS transition 200ms) → after 200ms unmount
+        outer.style.opacity='0';
+        setTimeout(function(){
+          if(anim){anim.destroy();anim=null;}
+        },FADE_MS);
+        // 並行して 2600ms 後に再 mount + fadeIn
+        setTimeout(function(){
+          mount(data);
+          outer.style.opacity='1';
+        },WAIT_MS);
+      }
+    });
+  }
   loadScript('/lottie_svg.min.js').then(function(){return fetch('/tiktok-hand.json');})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(data){
       if(!data||!window.lottie)return;
-      var anim=window.lottie.loadAnimation({container:host,renderer:'svg',loop:false,autoplay:false,animationData:data});
-      var played=0, state='idle';
-      anim.addEventListener('complete',function(){
-        played++;
-        if(played<ONE_CYCLE_TIME){anim.goToAndPlay(0,true);}
-        else{state='fadingOut';host.classList.remove('v');setTimeout(function(){
-          state='waiting';setTimeout(function(){
-            state='fadingIn';host.classList.add('v');played=0;anim.goToAndPlay(0,true);
-          },WAIT_MS);
-        },FADE_MS);}
-      });
-      host.classList.add('v');anim.goToAndPlay(0,true);
-    })
-    .catch(function(){});
+      outer.style.opacity='1';
+      mount(data);
+    }).catch(function(){});
 })();
 (function(){
   var cover=document.getElementById('loadingCover');

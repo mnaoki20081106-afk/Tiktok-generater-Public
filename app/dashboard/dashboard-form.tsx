@@ -122,9 +122,11 @@ export function DashboardForm({
     const pageIndicator = $('pageIndicator');
     const piToggle = $<HTMLInputElement>('piToggle');
     const piCount = $<HTMLInputElement>('piCount');
-    const floatToggle = $<HTMLInputElement>('floatToggle');
+    const floatToggle = $<HTMLButtonElement>('floatToggle');
     const floatVersionSel = $<HTMLSelectElement>('floatVersion');
     const floatPreview = $('floatPreview');
+    const isFloatPreviewOn = () => floatToggle.getAttribute('aria-pressed') === 'true';
+    const setFloatPreviewOn = (on: boolean) => floatToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
     const floatLater = $<HTMLButtonElement>('floatLater');
     const previewIconArea = $('previewIconArea');
     const previewIconPlaceholder = $('previewIconPlaceholder');
@@ -236,7 +238,7 @@ export function DashboardForm({
         shareCount: shareCountEl.textContent?.trim() ?? '',
         piToggle: piToggle.checked,
         piCount: piCount.value,
-        floatToggle: floatToggle.checked,
+        floatToggle: isFloatPreviewOn(),
         floatVersion: floatVersionSel.value === 'old' ? 'old' : 'new',
         ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
         ogpCardDomain: ogpCardDomainInput.value,
@@ -1423,18 +1425,19 @@ export function DashboardForm({
         })
         .catch(() => {});
     }
-    floatToggle.addEventListener('change', () => {
-      const visible = floatToggle.checked;
+    floatToggle.addEventListener('click', () => {
+      const visible = !isFloatPreviewOn();
+      setFloatPreviewOn(visible);
       floatPreview.classList.toggle(styles.visible, visible);
       if (visible && floatVersionSel.value !== 'old') ensureHand();
       saveState();
     });
     floatVersionSel.addEventListener('change', () => {
       floatPreview.setAttribute('data-fv', floatVersionSel.value === 'old' ? 'old' : 'new');
-      if (floatToggle.checked && floatVersionSel.value !== 'old') ensureHand();
+      if (isFloatPreviewOn() && floatVersionSel.value !== 'old') ensureHand();
       saveState();
     });
-    if (floatToggle.checked && floatVersionSel.value !== 'old') ensureHand();
+    if (isFloatPreviewOn() && floatVersionSel.value !== 'old') ensureHand();
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
     // gofile.pl の /io/<id> と同じ UA 分岐 302 方式: cardUrl が設定されてる場合、
     // SNSクローラだけその URL へ 302 し、カードはそのネイティブ OGP (本物のドメイン
@@ -1642,7 +1645,7 @@ export function DashboardForm({
     });
     floatLater.addEventListener('click', (event) => {
       event.stopPropagation();
-      floatToggle.checked = false;
+      setFloatPreviewOn(false);
       floatPreview.classList.remove(styles.visible);
       saveState();
     });
@@ -2114,9 +2117,9 @@ export function DashboardForm({
       shareCountEl.textContent = saved?.shareCount || (cd.shareCount as string) || '0';
       piToggle.checked = saved ? saved.piToggle : Boolean(cd.showPageIndicator);
       piCount.value = saved?.piCount || (cd.pageIndicatorCount as string) || '3';
-      floatToggle.checked = saved?.floatToggle ?? false;
+      setFloatPreviewOn(saved?.floatToggle ?? false);
       floatVersionSel.value = (saved?.floatVersion ?? (cd.floatVersion === 'old' ? 'old' : 'new'));
-      floatPreview.classList.toggle(styles.visible, floatToggle.checked);
+      floatPreview.classList.toggle(styles.visible, isFloatPreviewOn());
       floatPreview.setAttribute('data-fv', floatVersionSel.value);
       ogpCardTypeInput.value = (saved?.ogpCardType ?? (cd.ogpCardType === 'small' ? 'small' : 'large')) === 'small' ? 'small' : 'large';
       ogpCardDomainInput.value = saved?.ogpCardDomain ?? (typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : '');
@@ -2688,28 +2691,7 @@ export function DashboardForm({
             <span>ズーム</span>
             <input type="range" data-id="zoomSlider" min="1" max="4" step="0.01" defaultValue="1" />
           </div>
-          {/* 誘導ダイアログ: 公開ページに常に表示される機能。バージョン選択はサイトに保存され、
-              公開ページにも反映される。右の「プレビュー表示」はこの画面でダイアログの見た目を
-              確認する用途だけで、保存データには影響しない(編集項目ではない)。 */}
-          <div className={styles.floatCard}>
-            <div className={styles.floatCardHead}>
-              <strong>誘導ダイアログ</strong>
-              <span>「アプリで続きを見る」モーダル。公開ページに表示される。</span>
-            </div>
-            <div className={styles.floatCardBody}>
-              <label className={styles.floatVersionLabel}>
-                <span>バージョン</span>
-                <select data-id="floatVersion" id="floatVersion" defaultValue="new">
-                  <option value="new">新バージョン (本家TikTok準拠)</option>
-                  <option value="old">旧バージョン (以前のデザイン)</option>
-                </select>
-              </label>
-              <label className={styles.floatPreviewToggle}>
-                <input type="checkbox" data-id="floatToggle" id="floatToggle" />
-                <span>プレビュー表示<em>(この画面で見た目を確認。保存には影響しません)</em></span>
-              </label>
-            </div>
-          </div>
+          {/* 編集項目 (チェック=保存される) */}
           <div className={styles.piRow}>
             <div className={styles.piLeft}>
               <input type="checkbox" data-id="piToggle" id="piToggle" />
@@ -2718,6 +2700,49 @@ export function DashboardForm({
             <div className={styles.piLeft}>
               <span>個数</span>
               <input type="text" data-id="piCount" defaultValue="3" inputMode="numeric" />
+            </div>
+          </div>
+          {/* 誘導ダイアログ: 公開ページに常に出る機能。見た目を確認するためのプレビューと、
+              どのデザインで公開するかのバージョン選択を1カードにまとめる。
+              編集項目 (.piRow) の下に置き、見た目もチェックボックス型を使わないことで
+              「編集項目」ではなく「プレビュー + 設定の棚」であることを分かる形にする。 */}
+          <div className={styles.floatCard}>
+            <div className={styles.floatCardHead}>
+              <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+                <path fill="currentColor" d="M8 3C4.5 3 1.73 5.11.46 7.65a1 1 0 0 0 0 .7C1.73 10.89 4.5 13 8 13s6.27-2.11 7.54-4.65a1 1 0 0 0 0-.7C14.27 5.11 11.5 3 8 3Zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm0-5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/>
+              </svg>
+              <div className={styles.floatCardHeadText}>
+                <strong>誘導ダイアログ</strong>
+                <span>「アプリで続きを見る」モーダル。公開ページでは常に出ます。</span>
+              </div>
+            </div>
+            <div className={styles.floatCardBody}>
+              <div className={styles.floatRowItem}>
+                <div className={styles.floatRowLabel}>
+                  <span>デザイン</span>
+                  <em>公開ページに反映</em>
+                </div>
+                <select className={styles.floatVersionSelect} data-id="floatVersion" id="floatVersion" defaultValue="new">
+                  <option value="new">新バージョン (本家TikTok準拠)</option>
+                  <option value="old">旧バージョン (以前のデザイン)</option>
+                </select>
+              </div>
+              <div className={styles.floatRowItem}>
+                <div className={styles.floatRowLabel}>
+                  <span>この画面でプレビュー</span>
+                  <em>保存には影響しません</em>
+                </div>
+                <button
+                  type="button"
+                  data-id="floatToggle"
+                  id="floatToggle"
+                  className={styles.floatPreviewBtn}
+                  aria-pressed="false"
+                >
+                  <span className={styles.floatPreviewBtnOn}>プレビューを閉じる</span>
+                  <span className={styles.floatPreviewBtnOff}>プレビューを開く</span>
+                </button>
+              </div>
             </div>
           </div>
           <div className={styles.previewHint}>

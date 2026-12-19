@@ -1362,16 +1362,22 @@ export function DashboardForm({
     });
 
     // ===== 誘導ダイアログのプレビュー表示切り替え =====
-    // 表示されたときに本家 BaseHand Lottie をロードして公開ページと同じライフサイクル
-    // (3cycle → fadeOut 200ms → wait 2600ms → fadeIn 200ms) を回す。一度ロードしたら
-    // 使い回し、プレビューを閉じたら pause/再表示で resume する。
-    let handAnim: { goToAndPlay: (f: number, b: boolean) => void; destroy: () => void } | null = null;
+    // BaseHand の状態機械 (8780 モジュール実コード) をそのまま再現:
+    // oneCycleTime=3, 完了ごと 100ms 待って再生, 3回で fadeOut(opacity 200ms)→
+    // 200ms後 destroy、並行して 2600ms 後に再 loadAnimation(autoplay:true)+fadeIn。
+    type LottieAnim = { addEventListener: (ev: string, cb: () => void) => void; goToAndPlay: (f: number, b: boolean) => void; destroy: () => void };
+    type LottieLib = { loadAnimation: (opts: Record<string, unknown>) => LottieAnim };
     let handStarted = false;
     function ensureHand() {
       if (handStarted) return; handStarted = true;
-      const host = floatPreview.querySelector<HTMLDivElement>('[data-id="floatHand"]');
-      if (!host) return;
-      const ONE_CYCLE_TIME = 3, FADE_MS = 200, WAIT_MS = 2600;
+      const outer: HTMLDivElement | null = floatPreview.querySelector('[data-id="floatHand"]');
+      const inner: HTMLDivElement | null = floatPreview.querySelector('[data-id="floatHandInner"]');
+      if (!outer || !inner) return;
+      const outerEl: HTMLDivElement = outer;
+      const innerEl: HTMLDivElement = inner;
+      const ONE_CYCLE_TIME = 3, FADE_MS = 200, WAIT_MS = 2600, GAP_MS = 100;
+      let anim: LottieAnim | null = null;
+      let w = 0;
       function loadScript(src: string) {
         return new Promise<void>((resolve, reject) => {
           const s = document.createElement('script');
@@ -1381,32 +1387,31 @@ export function DashboardForm({
           document.head.appendChild(s);
         });
       }
+      function mount(data: unknown) {
+        if (anim) return;
+        const lottie = (window as unknown as { lottie?: LottieLib }).lottie;
+        if (!lottie) return;
+        anim = lottie.loadAnimation({ container: innerEl, renderer: 'svg', loop: false, autoplay: true, animationData: data });
+        anim.addEventListener('complete', () => {
+          w++;
+          if (w < ONE_CYCLE_TIME) {
+            setTimeout(() => { if (anim) anim.goToAndPlay(0, true); }, GAP_MS);
+          } else {
+            w = 0;
+            outerEl.style.opacity = '0';
+            setTimeout(() => { if (anim) { anim.destroy(); anim = null; } }, FADE_MS);
+            setTimeout(() => { mount(data); outerEl.style.opacity = '1'; }, WAIT_MS);
+          }
+        });
+      }
       loadScript('/lottie_svg.min.js')
         .then(() => fetch('/tiktok-hand.json'))
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          const lottie = (window as unknown as { lottie?: { loadAnimation: (opts: Record<string, unknown>) => { addEventListener: (ev: string, cb: () => void) => void; goToAndPlay: (f: number, b: boolean) => void; destroy: () => void } } }).lottie;
+          const lottie = (window as unknown as { lottie?: LottieLib }).lottie;
           if (!data || !lottie) return;
-          const anim = lottie.loadAnimation({ container: host, renderer: 'svg', loop: false, autoplay: false, animationData: data });
-          let played = 0;
-          anim.addEventListener('complete', () => {
-            played++;
-            if (played < ONE_CYCLE_TIME) {
-              anim.goToAndPlay(0, true);
-            } else {
-              host.classList.remove(styles.v);
-              setTimeout(() => {
-                setTimeout(() => {
-                  host.classList.add(styles.v);
-                  played = 0;
-                  anim.goToAndPlay(0, true);
-                }, WAIT_MS);
-              }, FADE_MS);
-            }
-          });
-          host.classList.add(styles.v);
-          anim.goToAndPlay(0, true);
-          handAnim = anim;
+          outerEl.style.opacity = '1';
+          mount(data);
         })
         .catch(() => {});
     }
@@ -2552,7 +2557,11 @@ export function DashboardForm({
                 <p className={styles.pMd}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
                 <div className={styles.pMa}>
                   <div className={styles.pBo}><span>TikTokを開く</span></div>
-                  <div className={styles.pTg} data-id="floatHand" aria-hidden="true"></div>
+                  <div className={styles.pTgWrap}>
+                    <div className={styles.pTg} data-id="floatHand" aria-hidden="true">
+                      <div className={styles.pTgInner} data-id="floatHandInner"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

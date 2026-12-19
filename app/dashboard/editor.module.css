@@ -422,85 +422,118 @@
   font-size: 12px;
   text-align: center;
 }
-/* 誘導ダイアログカード: ページインジケーター(編集項目)とは別物として
-   枠線付きの別カードに分離する。中身は「バージョン選択(保存される)」+「プレビュー表示(保存されない)」。 */
+/* 誘導ダイアログの設定カード:
+   編集項目 (.piRow のチェックボックス行) とは明確に見た目を変える。
+   - 背景: ダークグレーではなく、やや青みのある別色 + 左に細い縦帯
+   - チェックボックスは一切使わない (チェック=編集項目という視覚語彙を避けるため)
+   - 中身は select と押しボタンだけで構成し、「設定/プレビュー棚」であることを伝える
+   .piRow のすぐ下に置かれるため、順序でも「編集項目が先、確認用が後」が分かる形になる。 */
 .floatCard {
   width: 300px;
-  background: #1a1a1a;
-  border: 1px solid rgba(255, 255, 255, .08);
+  background: linear-gradient(180deg, #1c2026 0%, #181b21 100%);
+  border: 1px solid rgba(100, 150, 255, .14);
+  border-left: 3px solid rgba(100, 150, 255, .5);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   font-size: 12px;
   color: rgba(255, 255, 255, .85);
 }
 .floatCardHead {
   display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: rgba(130, 170, 255, .9);
+}
+.floatCardHead svg {
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+.floatCardHeadText {
+  display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.floatCardHead strong {
+.floatCardHeadText strong {
   font-size: 12px;
   font-weight: 600;
   color: #fff;
+  letter-spacing: .02em;
 }
-.floatCardHead span {
+.floatCardHeadText span {
   font-size: 10px;
   color: rgba(255, 255, 255, .45);
+  line-height: 1.4;
 }
 .floatCardBody {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, .06);
-  margin-top: 2px;
+  gap: 8px;
 }
-.floatVersionLabel {
+.floatRowItem {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+}
+.floatRowLabel {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
-.floatVersionLabel > span {
-  color: rgba(255, 255, 255, .6);
+.floatRowLabel > span {
   font-size: 11px;
+  color: rgba(255, 255, 255, .72);
+  font-weight: 500;
 }
-.floatVersionLabel select {
-  flex: 1;
-  background: #2a2a2a;
+.floatRowLabel em {
+  font-style: normal;
+  font-size: 9px;
+  color: rgba(255, 255, 255, .35);
+  letter-spacing: .02em;
+}
+.floatVersionSelect {
+  width: 100%;
+  background: #22272f;
   border: 1px solid rgba(255, 255, 255, .1);
   border-radius: 6px;
   color: #fff;
-  padding: 5px 6px;
+  padding: 6px 8px;
   font-size: 11px;
-  max-width: 220px;
 }
-.floatPreviewToggle {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  color: rgba(255, 255, 255, .5);
+/* プレビュー表示ボタン: チェックボックスではなく押しボタンにして、
+   「編集項目のオン/オフ」ではなく「今だけプレビューを出す/隠す」であることを形で伝える。
+   オン時だけ背景に塗りが入って状態が視覚化される。 */
+.floatPreviewBtn {
+  position: relative;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: 1px dashed rgba(100, 150, 255, .4);
+  border-radius: 6px;
+  color: rgba(180, 200, 255, .9);
+  font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
+  text-align: center;
+  transition: background .12s, border-color .12s;
 }
-.floatPreviewToggle input[type=checkbox] {
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
+.floatPreviewBtn:hover {
+  background: rgba(100, 150, 255, .08);
+  border-color: rgba(100, 150, 255, .6);
 }
-.floatPreviewToggle span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  line-height: 1.35;
+.floatPreviewBtn[aria-pressed="true"] {
+  background: rgba(100, 150, 255, .22);
+  border-style: solid;
+  border-color: rgba(100, 150, 255, .7);
+  color: #fff;
 }
-.floatPreviewToggle em {
-  font-style: normal;
-  font-size: 10px;
-  color: rgba(255, 255, 255, .35);
-}
+.floatPreviewBtnOn { display: none; }
+.floatPreviewBtnOff { display: inline; }
+.floatPreviewBtn[aria-pressed="true"] .floatPreviewBtnOn { display: inline; }
+.floatPreviewBtn[aria-pressed="true"] .floatPreviewBtnOff { display: none; }
 
 /* ===== プレビュー内の誘導ダイアログ(本家 fyp-popup-solo-action を REPORT_2.md に沿って再現。
     公開ページ側 lib/tiktok-viewer.ts の .ov/.mc と同じ構造。プレビューの電話枠が ~300px 幅

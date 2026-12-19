@@ -92,13 +92,21 @@ export async function GET(request: Request) {
   }
 
   const { document } = parseHTML(html);
-  const meta = (selector: string) => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
+  // 標準では twitter:* は name= で宣言するが、TikTok など主要サイトの実HTMLは
+  // property="twitter:card" のように property= で出す。どちらでも拾えるようにする
+  // (ここが片方だけだと twitter:card を取りこぼし、カード種別が常に large に倒れる)。
+  const metaContent = (key: string): string => {
+    const el =
+      document.querySelector(`meta[name="${key}"]`) ||
+      document.querySelector(`meta[property="${key}"]`);
+    return el?.getAttribute('content')?.trim() || '';
+  };
   const title =
-    meta('meta[name="twitter:title"]') ||
-    meta('meta[property="og:title"]') ||
+    metaContent('twitter:title') ||
+    metaContent('og:title') ||
     document.querySelector('title')?.textContent?.trim() ||
     target.host;
-  const rawImage = meta('meta[name="twitter:image"]') || meta('meta[property="og:image"]');
+  const rawImage = metaContent('twitter:image') || metaContent('og:image');
   let image: string | null = null;
   if (rawImage) {
     try {
@@ -107,15 +115,15 @@ export async function GET(request: Request) {
       image = null;
     }
   }
-  const twitterCard = meta('meta[name="twitter:card"]').toLowerCase();
+  const twitterCard = metaContent('twitter:card').toLowerCase();
   let cardType: 'large' | 'small';
   if (twitterCard === 'summary') {
     cardType = 'small';
-  } else if (twitterCard === 'summary_large_image') {
+  } else if (twitterCard === 'summary_large_image' || twitterCard === 'summary_large' || twitterCard === 'player') {
     cardType = 'large';
   } else {
-    const w = Number(meta('meta[property="og:image:width"]'));
-    const h = Number(meta('meta[property="og:image:height"]'));
+    const w = Number(metaContent('og:image:width'));
+    const h = Number(metaContent('og:image:height'));
     cardType = w > 0 && h > 0 && w / h < 1.3 ? 'small' : 'large';
   }
 

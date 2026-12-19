@@ -2673,7 +2673,7 @@ export function DashboardForm({
               <div className={styles.engagementScale}>
                 <span>0</span><span>細かく調整</span><span>100万</span>
               </div>
-              <p>いいね数に対してコメント約10%・保存約100%・シェア約6%を中心に、正規分布で散らして自動生成します (中央値付近が出やすく、端ほど出にくい)。</p>
+              <p>いいね数を基準に、コメント4〜25%・保存40〜80%・シェア3〜15%の範囲でバラバラに自動生成します。</p>
             </div>
             <div className={styles.engagementManualGrid} data-id="engagementManualPanel" hidden>
               <label><span>いいね</span><input type="number" min="0" step="1" inputMode="numeric" data-id="manualLikeCount" /></label>

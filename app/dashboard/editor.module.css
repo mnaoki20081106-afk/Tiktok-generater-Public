@@ -443,12 +443,14 @@
 .pOv.visible {
   display: flex;
 }
+/* 本家は top:calc(16px + env(safe-area-inset-top, 0px))。プレビュー枠には safe-area が
+   無いので、iPhone ノッチ機種の実測(~59px) + 16px = ~75px を縮尺(~0.72)して擬似再現。 */
 .pBl {
   position: absolute;
-  top: 10px;
-  inset-inline-start: 10px;
-  width: 30px;
-  height: 30px;
+  top: 54px;
+  inset-inline-start: 12px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -460,8 +462,8 @@
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45));
 }
 .pBl svg {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
 }
 .pMc {
   position: relative;

@@ -560,27 +560,6 @@
   position: relative;
   z-index: 2;
 }
-.pBo::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 1;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: transparent;
-  box-shadow: 0 0 0 12px rgba(255, 255, 255, .45);
-  filter: blur(4px);
-  transform: translate(-50%, -50%) scale(.12);
-  pointer-events: none;
-  animation: pShimmer 2s ease-in-out infinite;
-}
-@keyframes pShimmer {
-  0%   { transform: translate(-50%, -50%) scale(.12); opacity: .8; }
-  35%  { transform: translate(-50%, -50%) scale(1);   opacity: .4; }
-  100% { transform: translate(-50%, -50%) scale(1);   opacity: 0;  }
-}
 /* 本家 TikTok BaseHand の DOM 構造そのまま:
    .pTgWrap = #confirm-button-location (position:relative, CTA の直後)
    .pTg = 74×74 の lottie コンテナ(本家は 74px 固定、プレビューはスケール 0.72 で 54px)
@@ -607,7 +586,6 @@
 }
 .pTgInner svg { width: 100%; height: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .pBo::before { animation: none; display: none; }
   .pTg { display: none; }
 }
 

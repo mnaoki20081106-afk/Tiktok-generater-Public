@@ -194,7 +194,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
    - モーダルは max-width 340 / 角丸 16 / 影 0 8 28 rgba(0,0,0,.16)
    - 左上の X ボタンはオーバーレイ側に出す(モーダル内ではない)
    - モーダル先頭はアイコン36px+「TikTok」ラベルの横並び、本文は左寄せ
-   - CTA は 54px 高・角丸 12・fe2c55、::before で smart-kap-popup-shimmer を回す
+   - CTA は 54px 高・角丸 12・fe2c55 (shimmer アニメーションは本家デフォルトOFF=なし)
    - 指は CSS だけで Lottie を近似(43フレーム≈0.72秒を1サイクル、3回で約2.15秒
      再生 → フェード → 2.6秒待機 → 再開 の循環を5.48秒周期にまとめる)。
      往路で手が右下にずれ、戻ってくるタイミングで白い波紋が広がって消える。 */
@@ -214,9 +214,6 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 .smart-kap-popup__confirm,.bo{display:block;width:100%;min-height:54px;padding:14px;color:#fff;background:#fe2c55;font-size:17px;line-height:24px;font-weight:600;text-align:center;text-decoration:none;border:0;border-radius:12px;position:relative;overflow:hidden;cursor:pointer}
 .bo>span{position:relative;z-index:2}
 .bo:active{opacity:.9}
-@keyframes smart-kap-popup-shimmer{0%{transform:translate(-50%,-50%) scale(.12);opacity:.8}35%{transform:translate(-50%,-50%) scale(1);opacity:.4}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
-.smart-kap-popup__confirm::before{content:"";position:absolute;top:50%;left:50%;z-index:1;width:100%;aspect-ratio:1;border-radius:50%;background:transparent;box-shadow:0 0 0 16px rgba(255,255,255,.45);filter:blur(6px);transform:translate(-50%,-50%) scale(.12);transform-origin:center center;pointer-events:none;animation:smart-kap-popup-shimmer 2s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.smart-kap-popup__confirm::before{animation:none;display:none}}
 /* actionSlot。本家の構造:
    <div style="position:relative">   ← #confirm-button-location、CTA の直後の兄弟
      <div style="position:absolute;right:0;top:0;width:74;height:74;opacity:0/1 (transition opacity 200ms linear)">

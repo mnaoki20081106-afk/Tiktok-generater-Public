@@ -22,6 +22,7 @@ export interface ViewerData {
   shareCount: string;
   showPageIndicator: boolean;
   pageIndicatorCount: string;
+  floatVersion: 'new' | 'old';
   avatarUrl: string;
   backgroundUrl: string;
   ogpImageUrl: string;
@@ -64,6 +65,7 @@ export function siteToViewerData(site: Site, origin: string): ViewerData {
     shareCount: (cd.shareCount as string) || '0',
     showPageIndicator: Boolean(cd.showPageIndicator),
     pageIndicatorCount: (cd.pageIndicatorCount as string) || '3',
+    floatVersion: cd.floatVersion === 'old' ? 'old' : 'new',
     avatarUrl: site.image_url || '',
     backgroundUrl: images.background || '',
     ogpImageUrl: withCacheBustParam(images.ogpImage || ''),
@@ -97,6 +99,136 @@ function renderPageIndicator(show: boolean, count: string): string {
   return '<div class="page-indicator">' + dots + '</div>';
 }
 
+/**
+ * 誘導ダイアログ(TikTokアプリ誘導モーダル)。CSS/HTML/JSを「新/旧」の2バージョンに切替可能。
+ * 新バージョン (default): 本家 TikTok fyp-popup-solo-action 相当。本家 BaseHand Lottie を使用。
+ * 旧バージョン: PR #116 より前の独自デザイン。中央寄せアイコン+タイトル、「後で」リンク、
+ *               /hand-tap.png を使った CSS tap アニメーション。
+ */
+function renderFloatModal(version: 'new' | 'old', tkUrl: string, icon: string): { css: string; html: string; js: string } {
+  if (version === 'old') {
+    return {
+      css: `.ov{position:absolute;inset:0;background:rgba(0,0,0,.62);z-index:3001;display:flex;align-items:center;justify-content:center;padding:0 20px;animation:ovIn .5s cubic-bezier(.075,.82,.165,1)}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
+.mc{background:#fff;border-radius:12px;width:100%;max-width:336px;box-shadow:0 4px 24px rgba(0,0,0,.3);animation:fu .3s cubic-bezier(.075,.82,.165,1)}
+@keyframes fu{from{opacity:0;transform:scale(.1)}to{opacity:1;transform:scale(1)}}
+.mb{padding:28px 24px 0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.mi{width:60px;height:60px;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.mi img{width:100%;height:100%;object-fit:cover;display:block}
+.mt{font-size:17px;font-weight:700;color:#161823;line-height:1.35;margin:0}
+.md{font-size:13px;color:rgba(22,24,35,.7);line-height:1.55;margin:0}
+.ma{padding:18px 20px 22px;display:flex;flex-direction:column;align-items:center;position:relative}
+.bo{display:block;width:100%;padding:13px 0;background:#fe2c55;color:#fff;font-size:16px;font-weight:700;border:0;border-radius:4px;text-align:center;text-decoration:none;cursor:pointer;box-shadow:0 2px 8px rgba(254,44,85,.35);transition:opacity .15s}
+.bo:active{opacity:.82}
+.bl{display:block;width:100%;padding:12px 0 0;background:none;border:0;color:rgba(22,24,35,.55);font-size:15px;cursor:pointer;text-align:center;text-decoration:none}
+.tg{position:absolute;right:38px;top:28px;width:44px;height:44px;pointer-events:none;z-index:5}
+.tg-ripple{position:absolute;left:5px;top:4px;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#FA95A8;transform:scale(0);opacity:0;animation:tgRipple 5.5s cubic-bezier(.4,0,.2,1) infinite}
+.tg-hand{position:absolute;left:0;top:0;width:44px;height:44px;display:block;filter:drop-shadow(0 2px 5px rgba(0,0,0,.25));animation:tgTap 5.5s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes tgTap{0%{transform:translate(0,0) scale(1);opacity:1}4%{transform:translate(10px,12px) scale(.92)}9%{transform:translate(0,0) scale(1)}13%{transform:translate(0,0) scale(1)}17%{transform:translate(10px,12px) scale(.92)}22%{transform:translate(0,0) scale(1)}26%{transform:translate(0,0) scale(1)}30%{transform:translate(10px,12px) scale(.92)}35%{transform:translate(0,0) scale(1);opacity:1}40%{opacity:0}97%{opacity:0}100%{transform:translate(0,0) scale(1);opacity:1}}
+@keyframes tgRipple{0%,2%{transform:scale(0);opacity:0}4%{transform:scale(.4);opacity:1}11%{transform:scale(2.6);opacity:0}13%,15%{transform:scale(0);opacity:0}17%{transform:scale(.4);opacity:1}24%{transform:scale(2.6);opacity:0}26%,28%{transform:scale(0);opacity:0}30%{transform:scale(.4);opacity:1}37%{transform:scale(2.6);opacity:0}100%{transform:scale(0);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tg-hand,.tg-ripple{animation:none}.tg-ripple{display:none}}`,
+      html: `  <div class="ov" id="ov" role="presentation">
+    <div class="mc" role="dialog" aria-modal="true">
+      <div class="mb">
+        <div class="mi"><img src="${icon}" alt=""></div>
+        <p class="mt">アプリで全機能をお試しください</p>
+        <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
+      </div>
+      <div class="ma">
+        <a href="${tkUrl}" class="bo" target="_top" rel="noreferrer noopener">TikTokを開く</a>
+        <a href="${tkUrl}" class="bl" target="_top" rel="noreferrer noopener">後で</a>
+        <div class="tg" aria-hidden="true">
+          <span class="tg-ripple"></span>
+          <img class="tg-hand" src="/hand-tap.png" alt="">
+        </div>
+      </div>
+    </div>
+  </div>`,
+      js: '/* 旧バージョンの指アニメは純 CSS (tgTap / tgRipple) で完結するため追加の JS 不要。 */',
+    };
+  }
+  return {
+    css: `/* 本家TikTok fyp-popup-solo-action 準拠 (REPORT_3.md の実調査)。
+   CTA と指 lottie は .ma の共通 relative アンカー内に兄弟配置。
+   lottie は absolute right:0 top:0 で top:0 の基準は CTA 上端。 */
+.ov{position:absolute;inset:0;background:rgba(0,0,0,.85);z-index:3001;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px));animation:ovIn .5s cubic-bezier(.075,.82,.165,1)}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
+.bl{position:absolute;top:calc(16px + env(safe-area-inset-top, 0px));inset-inline-start:16px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);background:transparent;border:0;cursor:pointer;z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));text-decoration:none}
+.bl svg{width:16px;height:16px}
+.mc{position:relative;background:#fff;border-radius:16px;width:min(340px, 100%);padding:20px;color:#161823;box-shadow:0 8px 28px rgba(0,0,0,.16);animation:fu .35s cubic-bezier(.075,.82,.165,1);text-align:left}
+@keyframes fu{0%{opacity:0;transform:scale(0)}14.5%{opacity:1;transform:scale(.684)}27.4%{transform:scale(.947)}53.2%{transform:scale(1)}100%{opacity:1;transform:scale(1)}}
+.mh{display:flex;align-items:center;gap:10px}
+.mi{width:36px;height:36px;border-radius:9px;overflow:hidden;flex:0 0 auto}
+.mi img{width:100%;height:100%;object-fit:cover;display:block}
+.ml{font-size:15px;line-height:20px;font-weight:600;color:#161823}
+.mt{margin:14px 0 0;font-size:18px;line-height:24px;font-weight:600;color:#161823}
+.md{margin:8px 0 0;font-size:15px;line-height:21px;color:rgba(22,24,35,.72)}
+.ma{margin-top:18px;position:relative}
+.smart-kap-popup__confirm,.bo{display:block;width:100%;min-height:54px;padding:14px;color:#fff;background:#fe2c55;font-size:17px;line-height:24px;font-weight:600;text-align:center;text-decoration:none;border:0;border-radius:12px;position:relative;overflow:hidden;cursor:pointer}
+.bo>span{position:relative;z-index:2}
+.bo:active{opacity:.9}
+.tg{position:absolute;right:0;top:0;width:74px;height:74px;opacity:0;transition:opacity 200ms linear;pointer-events:none;z-index:3}
+.tg-inner{width:100%;height:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
+.tg-inner svg{width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){.tg{display:none}}`,
+    html: `  <div class="ov" id="ov" role="presentation">
+    <a href="${tkUrl}" class="bl" target="_top" rel="noreferrer noopener" aria-label="閉じる">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
+    </a>
+    <section class="mc" role="dialog" aria-modal="true">
+      <div class="mh">
+        <div class="mi"><img src="${icon}" alt=""></div>
+        <span class="ml">TikTok</span>
+      </div>
+      <h2 class="mt">アプリで全機能をお楽しみください</h2>
+      <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
+      <div class="ma">
+        <a href="${tkUrl}" class="bo smart-kap-popup__confirm" target="_top" rel="noreferrer noopener" data-e2e="bottom-cta-confirm-btn"><span>TikTokを開く</span></a>
+        <div class="tg" id="tiktokHand" aria-hidden="true"><div class="tg-inner" id="tiktokHandInner"></div></div>
+      </div>
+    </section>
+  </div>`,
+    js: `/* BaseHand の状態機械を 8780 モジュール(実コード)そのまま再現。
+   oneCycleTime=3, lottieFadeTime=200ms, wait=2600ms, 完了ごとに 100ms 待って goToAndPlay(0)。 */
+(function(){
+  var inner=document.getElementById('tiktokHandInner');
+  var outer=document.getElementById('tiktokHand');
+  if(!inner||!outer)return;
+  var ONE_CYCLE_TIME=3, FADE_MS=200, WAIT_MS=2600, GAP_MS=100;
+  var anim=null, w=0;
+  function loadScript(src){
+    return new Promise(function(resolve,reject){
+      var s=document.createElement('script');
+      s.src=src;s.async=true;s.onload=resolve;s.onerror=reject;
+      document.head.appendChild(s);
+    });
+  }
+  function mount(data){
+    if(anim)return;
+    anim=window.lottie.loadAnimation({container:inner,renderer:'svg',loop:false,autoplay:true,animationData:data});
+    anim.addEventListener('complete',function(){
+      w++;
+      if(w<ONE_CYCLE_TIME){
+        setTimeout(function(){if(anim)anim.goToAndPlay(0,true);},GAP_MS);
+      }else{
+        w=0;
+        outer.style.opacity='0';
+        setTimeout(function(){if(anim){anim.destroy();anim=null;}},FADE_MS);
+        setTimeout(function(){mount(data);outer.style.opacity='1';},WAIT_MS);
+      }
+    });
+  }
+  loadScript('/lottie_svg.min.js').then(function(){return fetch('/tiktok-hand.json');})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(data){
+      if(!data||!window.lottie)return;
+      outer.style.opacity='1';
+      mount(data);
+    }).catch(function(){});
+})();`,
+  };
+}
+
 export function renderViewerHtml(d: ViewerData): string {
   if (d.templateMode !== 'tiktok') return renderAlternateViewerHtml(d);
   const {
@@ -119,6 +251,7 @@ export function renderViewerHtml(d: ViewerData): string {
     origin,
     ogpCardType,
     ogpCardDomain,
+    floatVersion,
   } = d;
   const t = esc(title);
   const u = esc(username);
@@ -138,6 +271,7 @@ export function renderViewerHtml(d: ViewerData): string {
   const slugJson = JSON.stringify(String(slug || '')).replace(/</g, '\\u003c');
   const pageUrl = esc(`${origin}/${slug}`);
   const pageIndicatorHtml = renderPageIndicator(showPageIndicator, pageIndicatorCount);
+  const { css: modalCss, html: modalHtml, js: modalJs } = renderFloatModal(floatVersion, tkUrl, icon);
 
   return `<!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8">
@@ -188,45 +322,7 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
 .nav-item .nav-label{font-size:11px;font-weight:500}
 .nav-plus{flex:1;display:flex;align-items:center;justify-content:center}
 .nav-plus svg{width:58px;height:38px}
-/* 本家TikTokの "Get the full app experience" モーダルに合わせる(REPORT_2.md に
-    実物の DOM・CSS・Lottie を書き出してある)。要点:
-   - オーバーレイは rgba(0,0,0,.85)、モーダル中央、上下 padding に safe-area 足す
-   - モーダルは max-width 340 / 角丸 16 / 影 0 8 28 rgba(0,0,0,.16)
-   - 左上の X ボタンはオーバーレイ側に出す(モーダル内ではない)
-   - モーダル先頭はアイコン36px+「TikTok」ラベルの横並び、本文は左寄せ
-   - CTA は 54px 高・角丸 12・fe2c55 (shimmer アニメーションは本家デフォルトOFF=なし)
-   - 指は CSS だけで Lottie を近似(43フレーム≈0.72秒を1サイクル、3回で約2.15秒
-     再生 → フェード → 2.6秒待機 → 再開 の循環を5.48秒周期にまとめる)。
-     往路で手が右下にずれ、戻ってくるタイミングで白い波紋が広がって消える。 */
-.ov{position:absolute;inset:0;background:rgba(0,0,0,.85);z-index:3001;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px));animation:ovIn .5s cubic-bezier(.075,.82,.165,1)}
-@keyframes ovIn{from{opacity:0}to{opacity:1}}
-.bl{position:absolute;top:calc(16px + env(safe-area-inset-top, 0px));inset-inline-start:16px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);background:transparent;border:0;cursor:pointer;z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));text-decoration:none}
-.bl svg{width:16px;height:16px}
-.mc{position:relative;background:#fff;border-radius:16px;width:min(340px, 100%);padding:20px;color:#161823;box-shadow:0 8px 28px rgba(0,0,0,.16);animation:fu .35s cubic-bezier(.075,.82,.165,1);text-align:left}
-@keyframes fu{0%{opacity:0;transform:scale(0)}14.5%{opacity:1;transform:scale(.684)}27.4%{transform:scale(.947)}53.2%{transform:scale(1)}100%{opacity:1;transform:scale(1)}}
-.mh{display:flex;align-items:center;gap:10px}
-.mi{width:36px;height:36px;border-radius:9px;overflow:hidden;flex:0 0 auto}
-.mi img{width:100%;height:100%;object-fit:cover;display:block}
-.ml{font-size:15px;line-height:20px;font-weight:600;color:#161823}
-.mt{margin:14px 0 0;font-size:18px;line-height:24px;font-weight:600;color:#161823}
-.md{margin:8px 0 0;font-size:15px;line-height:21px;color:rgba(22,24,35,.72)}
-.ma{margin-top:18px;position:relative}
-.smart-kap-popup__confirm,.bo{display:block;width:100%;min-height:54px;padding:14px;color:#fff;background:#fe2c55;font-size:17px;line-height:24px;font-weight:600;text-align:center;text-decoration:none;border:0;border-radius:12px;position:relative;overflow:hidden;cursor:pointer}
-.bo>span{position:relative;z-index:2}
-.bo:active{opacity:.9}
-/* actionSlot。本家のリモートポップアップ経路の構造:
-   .ma が position:relative; width:100% の共通アンカーで、その直下に
-   CTA と lottie が兄弟として入る。lottie は absolute right:0 top:0。
-   → top:0 の基準は「CTA の下端」ではなく「アンカー上端 ≒ CTA 上端」。
-   指 lottie (74×74) の中で手の見た目は約35×33・左下寄りに描画されるため、
-   指先は CTA 右下端から左上 48-54px 付近に落ち、CTA ボタンの内側で揺れる。
-   残リモート設定 (SmartLottieHandSetting): lottieWidth/Height=74px,
-   loopNumbersInOneCycle=3, lottieFadeTime=200,
-   lottieTransition="opacity 200ms linear", animationData:{} → 埋め込みデフォルト。 */
-.tg{position:absolute;right:0;top:0;width:74px;height:74px;opacity:0;transition:opacity 200ms linear;pointer-events:none;z-index:3}
-.tg-inner{width:100%;height:100%;filter:drop-shadow(0 4px 12px rgba(0,0,0,.15))}
-.tg-inner svg{width:100%;height:100%;display:block}
-@media (prefers-reduced-motion:reduce){.tg{display:none}}
+${modalCss}
 </style></head><body>
 <div class="s">
   <div class="bg"><img src="${bg}" alt=""></div>
@@ -290,76 +386,14 @@ html,body{height:100%;width:100%;background:#000;font-family:-apple-system,"Hira
     </div>
   </div>
 
-  <div class="ov" id="ov" role="presentation">
-    <a href="${tkUrl}" class="bl" target="_top" rel="noreferrer noopener" aria-label="閉じる">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>
-    </a>
-    <section class="mc" role="dialog" aria-modal="true">
-      <div class="mh">
-        <div class="mi"><img src="${icon}" alt=""></div>
-        <span class="ml">TikTok</span>
-      </div>
-      <h2 class="mt">アプリで全機能をお楽しみください</h2>
-      <p class="md">アプリでさらに多くの動画と優れた機能をお楽しみください</p>
-      <div class="ma">
-        <a href="${tkUrl}" class="bo smart-kap-popup__confirm" target="_top" rel="noreferrer noopener" data-e2e="bottom-cta-confirm-btn"><span>TikTokを開く</span></a>
-        <div class="tg" id="tiktokHand" aria-hidden="true"><div class="tg-inner" id="tiktokHandInner"></div></div>
-      </div>
-    </section>
-  </div>
+${modalHtml}
 
   <div class="loading-cover" id="loadingCover"></div>
 </div>
 <script>
 function setVh(){document.documentElement.style.setProperty('--vh',window.innerHeight*0.01+'px')}
 setVh();addEventListener('resize',setVh);addEventListener('orientationchange',setVh);
-/* BaseHand の状態機械を 8780 モジュール(実コード)そのままに再現する。
-   SmartLottieHandSetting (実配信): oneCycleTime=3, lottieFadeTime=200ms,
-   wait=2600ms (ハードコード), 完了ごとに 100ms 待って goToAndPlay(0)。
-   fadeOut 完了後に lottie を destroy、次サイクルで新規 loadAnimation(autoplay:true)。 */
-(function(){
-  var inner=document.getElementById('tiktokHandInner');
-  var outer=document.getElementById('tiktokHand');
-  if(!inner||!outer)return;
-  var ONE_CYCLE_TIME=3, FADE_MS=200, WAIT_MS=2600, GAP_MS=100;
-  var anim=null, w=0;
-  function loadScript(src){
-    return new Promise(function(resolve,reject){
-      var s=document.createElement('script');
-      s.src=src;s.async=true;s.onload=resolve;s.onerror=reject;
-      document.head.appendChild(s);
-    });
-  }
-  function mount(data){
-    if(anim)return;
-    anim=window.lottie.loadAnimation({container:inner,renderer:'svg',loop:false,autoplay:true,animationData:data});
-    anim.addEventListener('complete',function(){
-      w++;
-      if(w<ONE_CYCLE_TIME){
-        setTimeout(function(){if(anim)anim.goToAndPlay(0,true);},GAP_MS);
-      }else{
-        w=0;
-        // X(): state fadingOut → opacity 0 (CSS transition 200ms) → after 200ms unmount
-        outer.style.opacity='0';
-        setTimeout(function(){
-          if(anim){anim.destroy();anim=null;}
-        },FADE_MS);
-        // 並行して 2600ms 後に再 mount + fadeIn
-        setTimeout(function(){
-          mount(data);
-          outer.style.opacity='1';
-        },WAIT_MS);
-      }
-    });
-  }
-  loadScript('/lottie_svg.min.js').then(function(){return fetch('/tiktok-hand.json');})
-    .then(function(r){return r.ok?r.json():null;})
-    .then(function(data){
-      if(!data||!window.lottie)return;
-      outer.style.opacity='1';
-      mount(data);
-    }).catch(function(){});
-})();
+${modalJs}
 (function(){
   var cover=document.getElementById('loadingCover');
   var imgs=Array.prototype.slice.call(document.querySelectorAll('.s img'));

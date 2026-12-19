@@ -391,8 +391,7 @@
   accent-color: #fe2c55;
 }
 
-.piRow,
-.floatRow {
+.piRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -404,14 +403,12 @@
   border-radius: 10px;
   padding: 10px 12px;
 }
-.piRow .piLeft,
-.floatRow .piLeft {
+.piRow .piLeft {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.piRow input[type=checkbox],
-.floatRow input[type=checkbox] {
+.piRow input[type=checkbox] {
   width: 16px;
   height: 16px;
 }
@@ -424,6 +421,85 @@
   padding: 5px 6px;
   font-size: 12px;
   text-align: center;
+}
+/* 誘導ダイアログカード: ページインジケーター(編集項目)とは別物として
+   枠線付きの別カードに分離する。中身は「バージョン選択(保存される)」+「プレビュー表示(保存されない)」。 */
+.floatCard {
+  width: 300px;
+  background: #1a1a1a;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, .85);
+}
+.floatCardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.floatCardHead strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+.floatCardHead span {
+  font-size: 10px;
+  color: rgba(255, 255, 255, .45);
+}
+.floatCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, .06);
+  margin-top: 2px;
+}
+.floatVersionLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.floatVersionLabel > span {
+  color: rgba(255, 255, 255, .6);
+  font-size: 11px;
+}
+.floatVersionLabel select {
+  flex: 1;
+  background: #2a2a2a;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 6px;
+  color: #fff;
+  padding: 5px 6px;
+  font-size: 11px;
+  max-width: 220px;
+}
+.floatPreviewToggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: rgba(255, 255, 255, .5);
+  cursor: pointer;
+}
+.floatPreviewToggle input[type=checkbox] {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.floatPreviewToggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.35;
+}
+.floatPreviewToggle em {
+  font-style: normal;
+  font-size: 10px;
+  color: rgba(255, 255, 255, .35);
 }
 
 /* ===== プレビュー内の誘導ダイアログ(本家 fyp-popup-solo-action を REPORT_2.md に沿って再現。
@@ -586,6 +662,150 @@
 .pTgInner svg { width: 100%; height: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
   .pTg { display: none; }
+}
+
+/* 新/旧バージョン切替: .pOv に data-fv="new" | "old" を付けて、どちらかの pane だけ表示。
+   .pFvNew は新バージョン全体、.pFvOld は旧バージョン全体を包む。 */
+.pFvNew, .pFvOld {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.pOv[data-fv="new"] .pFvOld { display: none; }
+.pOv[data-fv="old"] .pFvNew { display: none; }
+.pOv[data-fv="old"] {
+  background: rgba(0, 0, 0, .62);
+  padding: 0 16px;
+}
+.pFvOld {
+  padding: 0;
+}
+/* 旧バージョンの中身: 中央寄せアイコン+タイトル、「後で」リンク、CSS tap アニメの指。
+   プレビューは電話枠 ~300px 幅なので 0.72 倍スケールで縮小再現。 */
+.pMcOld {
+  background: #fff;
+  border-radius: 9px;
+  width: 100%;
+  max-width: 242px;
+  box-shadow: 0 3px 17px rgba(0, 0, 0, .3);
+  overflow: hidden;
+}
+.pMbOld {
+  padding: 20px 17px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+}
+.pMiOld {
+  width: 43px;
+  height: 43px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(22, 24, 35, .35);
+  background: rgba(22, 24, 35, .05);
+  font-size: 22px;
+}
+.pMiOld img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pMtOld {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #161823;
+  line-height: 1.35;
+}
+.pMdOld {
+  margin: 0;
+  font-size: 9px;
+  color: rgba(22, 24, 35, .7);
+  line-height: 1.5;
+}
+.pMaOld {
+  padding: 13px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+.pBoOld {
+  width: 100%;
+  padding: 9px 0;
+  background: #fe2c55;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 3px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(254, 44, 85, .35);
+}
+.pBlOld {
+  width: 100%;
+  padding: 9px 0 0;
+  color: rgba(22, 24, 35, .55);
+  font-size: 11px;
+  text-align: center;
+}
+.pTgOld {
+  position: absolute;
+  right: 27px;
+  top: 20px;
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+  z-index: 5;
+}
+.pTgRippleOld {
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #FA95A8;
+  transform: scale(0);
+  opacity: 0;
+  animation: pTgRipple 5.5s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.pTgHandOld {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  display: block;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .25));
+  animation: pTgTap 5.5s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+@keyframes pTgTap {
+  0%, 9%, 13%, 22%, 26%, 35% { transform: translate(0, 0) scale(1); opacity: 1; }
+  4%, 17%, 30% { transform: translate(7px, 9px) scale(.92); }
+  40%, 97% { opacity: 0; }
+  100% { transform: translate(0, 0) scale(1); opacity: 1; }
+}
+@keyframes pTgRipple {
+  0%, 2%, 13%, 15%, 26%, 28% { transform: scale(0); opacity: 0; }
+  4%, 17%, 30% { transform: scale(.4); opacity: 1; }
+  11%, 24%, 37% { transform: scale(2.6); opacity: 0; }
+  100% { transform: scale(0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pTgHandOld, .pTgRippleOld { animation: none; }
+  .pTgRippleOld { display: none; }
 }
 
 .rail {
@@ -1385,7 +1605,7 @@
 .card button.fileBtn:disabled { opacity: .4; cursor: default; }
 
 .previewCol:not([data-mode="tiktok"]) .zoomRow,
-.previewCol:not([data-mode="tiktok"]) .floatRow,
+.previewCol:not([data-mode="tiktok"]) .floatCard,
 .previewCol:not([data-mode="tiktok"]) .piRow { display: none !important; }
 
 /* Studio controls surround, but never restyle, the published-page preview. */

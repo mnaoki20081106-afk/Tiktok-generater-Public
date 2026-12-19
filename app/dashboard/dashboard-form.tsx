@@ -41,6 +41,7 @@ type DraftJson = {
   piToggle: boolean;
   piCount: string;
   floatToggle: boolean;
+  floatVersion: 'new' | 'old';
   ogpCardType?: 'large' | 'small';
   ogpCardDomain?: string;
   ogpCardUrl?: string;
@@ -122,6 +123,7 @@ export function DashboardForm({
     const piToggle = $<HTMLInputElement>('piToggle');
     const piCount = $<HTMLInputElement>('piCount');
     const floatToggle = $<HTMLInputElement>('floatToggle');
+    const floatVersionSel = $<HTMLSelectElement>('floatVersion');
     const floatPreview = $('floatPreview');
     const floatLater = $<HTMLButtonElement>('floatLater');
     const previewIconArea = $('previewIconArea');
@@ -235,6 +237,7 @@ export function DashboardForm({
         piToggle: piToggle.checked,
         piCount: piCount.value,
         floatToggle: floatToggle.checked,
+        floatVersion: floatVersionSel.value === 'old' ? 'old' : 'new',
         ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
         ogpCardDomain: ogpCardDomainInput.value,
         ogpCardUrl: ogpCardUrlInput.value,
@@ -680,6 +683,11 @@ export function DashboardForm({
       previewIconImg.src = url;
       previewIconImg.style.display = 'block';
       previewIconPlaceholder.style.display = 'none';
+      // 旧バージョンの中央アイコンも同期
+      const imgOld = floatPreview.querySelector<HTMLImageElement>('[data-id="previewIconImgOld"]');
+      const phOld = floatPreview.querySelector<HTMLElement>('[data-id="previewIconPlaceholderOld"]');
+      if (imgOld) { imgOld.src = url; imgOld.style.display = 'block'; }
+      if (phOld) phOld.style.display = 'none';
     }
     bindFilePicker(iconInput, iconLabel, 512, (f) => {
       state.icon = { kind: 'new', blob: f };
@@ -1418,10 +1426,15 @@ export function DashboardForm({
     floatToggle.addEventListener('change', () => {
       const visible = floatToggle.checked;
       floatPreview.classList.toggle(styles.visible, visible);
-      if (visible) ensureHand();
+      if (visible && floatVersionSel.value !== 'old') ensureHand();
       saveState();
     });
-    if (floatToggle.checked) ensureHand();
+    floatVersionSel.addEventListener('change', () => {
+      floatPreview.setAttribute('data-fv', floatVersionSel.value === 'old' ? 'old' : 'new');
+      if (floatToggle.checked && floatVersionSel.value !== 'old') ensureHand();
+      saveState();
+    });
+    if (floatToggle.checked && floatVersionSel.value !== 'old') ensureHand();
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
     // gofile.pl の /io/<id> と同じ UA 分岐 302 方式: cardUrl が設定されてる場合、
     // SNSクローラだけその URL へ 302 し、カードはそのネイティブ OGP (本物のドメイン
@@ -2030,6 +2043,7 @@ export function DashboardForm({
               shareCount: shareCountEl.textContent?.trim() || '0',
               showPageIndicator: piToggle.checked,
               pageIndicatorCount: piCount.value.trim() || '3',
+              floatVersion: floatVersionSel.value === 'old' ? 'old' : 'new',
               ogpCardType: ogpCardTypeInput.value === 'small' ? 'small' : 'large',
               ogpCardDomain: ogpCardDomainInput.value.trim() || undefined,
               ogpCardUrl: ogpCardUrlInput.value.trim() || undefined,
@@ -2101,7 +2115,9 @@ export function DashboardForm({
       piToggle.checked = saved ? saved.piToggle : Boolean(cd.showPageIndicator);
       piCount.value = saved?.piCount || (cd.pageIndicatorCount as string) || '3';
       floatToggle.checked = saved?.floatToggle ?? false;
+      floatVersionSel.value = (saved?.floatVersion ?? (cd.floatVersion === 'old' ? 'old' : 'new'));
       floatPreview.classList.toggle(styles.visible, floatToggle.checked);
+      floatPreview.setAttribute('data-fv', floatVersionSel.value);
       ogpCardTypeInput.value = (saved?.ogpCardType ?? (cd.ogpCardType === 'small' ? 'small' : 'large')) === 'small' ? 'small' : 'large';
       ogpCardDomainInput.value = saved?.ogpCardDomain ?? (typeof cd.ogpCardDomain === 'string' ? cd.ogpCardDomain : '');
       ogpCardUrlInput.value = saved?.ogpCardUrl ?? (typeof cd.ogpCardUrl === 'string' ? cd.ogpCardUrl : '');
@@ -2540,25 +2556,49 @@ export function DashboardForm({
               </div>
             </div>
 
-            <div className={`${styles.pOv} ${styles.tiktokOnly}`} data-id="floatPreview">
-              <button type="button" className={styles.pBl} data-id="floatLater" aria-label="閉じる">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/></svg>
-              </button>
-              <div className={styles.pMc}>
-                <div className={styles.pMh}>
-                  <div className={styles.pMi} data-id="previewIconArea">
-                    <span data-id="previewIconPlaceholder">＋</span>
-                    <img data-id="previewIconImg" style={{ display: 'none' }} alt="" />
-                    <div className={styles.pMiBadge}>変更</div>
+            <div className={`${styles.pOv} ${styles.tiktokOnly}`} data-id="floatPreview" data-fv="new">
+              {/* 新バージョン: 本家 TikTok fyp-popup-solo-action 相当 */}
+              <div className={styles.pFvNew}>
+                <button type="button" className={styles.pBl} data-id="floatLater" aria-label="閉じる">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/></svg>
+                </button>
+                <div className={styles.pMc}>
+                  <div className={styles.pMh}>
+                    <div className={styles.pMi} data-id="previewIconArea">
+                      <span data-id="previewIconPlaceholder">＋</span>
+                      <img data-id="previewIconImg" style={{ display: 'none' }} alt="" />
+                      <div className={styles.pMiBadge}>変更</div>
+                    </div>
+                    <span className={styles.pMl}>TikTok</span>
                   </div>
-                  <span className={styles.pMl}>TikTok</span>
+                  <p className={styles.pMt}>アプリで全機能をお楽しみください</p>
+                  <p className={styles.pMd}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
+                  <div className={styles.pMa}>
+                    <div className={styles.pBo}><span>TikTokを開く</span></div>
+                    <div className={styles.pTg} data-id="floatHand" aria-hidden="true">
+                      <div className={styles.pTgInner} data-id="floatHandInner"></div>
+                    </div>
+                  </div>
                 </div>
-                <p className={styles.pMt}>アプリで全機能をお楽しみください</p>
-                <p className={styles.pMd}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
-                <div className={styles.pMa}>
-                  <div className={styles.pBo}><span>TikTokを開く</span></div>
-                  <div className={styles.pTg} data-id="floatHand" aria-hidden="true">
-                    <div className={styles.pTgInner} data-id="floatHandInner"></div>
+              </div>
+              {/* 旧バージョン: PR #116 以前のデザイン */}
+              <div className={styles.pFvOld}>
+                <div className={styles.pMcOld}>
+                  <div className={styles.pMbOld}>
+                    <div className={styles.pMiOld} data-id="previewIconAreaOld">
+                      <span data-id="previewIconPlaceholderOld">＋</span>
+                      <img data-id="previewIconImgOld" style={{ display: 'none' }} alt="" />
+                    </div>
+                    <p className={styles.pMtOld}>アプリで全機能をお試しください</p>
+                    <p className={styles.pMdOld}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
+                  </div>
+                  <div className={styles.pMaOld}>
+                    <div className={styles.pBoOld}>TikTokを開く</div>
+                    <div className={styles.pBlOld}>後で</div>
+                    <div className={styles.pTgOld} aria-hidden="true">
+                      <span className={styles.pTgRippleOld}></span>
+                      <img className={styles.pTgHandOld} src="/hand-tap.png" alt="" />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2648,10 +2688,26 @@ export function DashboardForm({
             <span>ズーム</span>
             <input type="range" data-id="zoomSlider" min="1" max="4" step="0.01" defaultValue="1" />
           </div>
-          <div className={styles.floatRow}>
-            <div className={styles.piLeft}>
-              <input type="checkbox" data-id="floatToggle" id="floatToggle" />
-              <label htmlFor="floatToggle">誘導ダイアログをプレビュー表示</label>
+          {/* 誘導ダイアログ: 公開ページに常に表示される機能。バージョン選択はサイトに保存され、
+              公開ページにも反映される。右の「プレビュー表示」はこの画面でダイアログの見た目を
+              確認する用途だけで、保存データには影響しない(編集項目ではない)。 */}
+          <div className={styles.floatCard}>
+            <div className={styles.floatCardHead}>
+              <strong>誘導ダイアログ</strong>
+              <span>「アプリで続きを見る」モーダル。公開ページに表示される。</span>
+            </div>
+            <div className={styles.floatCardBody}>
+              <label className={styles.floatVersionLabel}>
+                <span>バージョン</span>
+                <select data-id="floatVersion" id="floatVersion" defaultValue="new">
+                  <option value="new">新バージョン (本家TikTok準拠)</option>
+                  <option value="old">旧バージョン (以前のデザイン)</option>
+                </select>
+              </label>
+              <label className={styles.floatPreviewToggle}>
+                <input type="checkbox" data-id="floatToggle" id="floatToggle" />
+                <span>プレビュー表示<em>(この画面で見た目を確認。保存には影響しません)</em></span>
+              </label>
             </div>
           </div>
           <div className={styles.piRow}>

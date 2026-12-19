@@ -2383,17 +2383,6 @@ export function DashboardForm({
               <button
                 type="button"
                 className={styles.floatPill}
-                data-id="floatVersion"
-                id="floatVersion"
-                aria-label="誘導ダイアログのバージョンを切替"
-                data-value="new"
-              >
-                <span className={styles.floatPillLabel}>誘導</span>
-                <span className={styles.floatPillValue} data-id="floatVersionLabel">新</span>
-              </button>
-              <button
-                type="button"
-                className={styles.floatPill}
                 data-id="floatToggle"
                 id="floatToggle"
                 aria-pressed="false"
@@ -2404,6 +2393,17 @@ export function DashboardForm({
                   <span className={styles.floatPillValueOn}>ON</span>
                   <span className={styles.floatPillValueOff}>OFF</span>
                 </span>
+              </button>
+              <button
+                type="button"
+                className={styles.floatPill}
+                data-id="floatVersion"
+                id="floatVersion"
+                aria-label="誘導ダイアログのバージョンを切替"
+                data-value="new"
+              >
+                <span className={styles.floatPillLabel}>誘導</span>
+                <span className={styles.floatPillValue} data-id="floatVersionLabel">新</span>
               </button>
             </div>
             <button type="button" className={styles.backgroundChangeButton} data-id="bgChangeBtn" style={{ display: 'none' }}>

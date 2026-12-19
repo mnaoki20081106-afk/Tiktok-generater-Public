@@ -1362,10 +1362,61 @@ export function DashboardForm({
     });
 
     // ===== 誘導ダイアログのプレビュー表示切り替え =====
+    // 表示されたときに本家 BaseHand Lottie をロードして公開ページと同じライフサイクル
+    // (3cycle → fadeOut 200ms → wait 2600ms → fadeIn 200ms) を回す。一度ロードしたら
+    // 使い回し、プレビューを閉じたら pause/再表示で resume する。
+    let handAnim: { goToAndPlay: (f: number, b: boolean) => void; destroy: () => void } | null = null;
+    let handStarted = false;
+    function ensureHand() {
+      if (handStarted) return; handStarted = true;
+      const host = floatPreview.querySelector<HTMLDivElement>('[data-id="floatHand"]');
+      if (!host) return;
+      const ONE_CYCLE_TIME = 3, FADE_MS = 200, WAIT_MS = 2600;
+      function loadScript(src: string) {
+        return new Promise<void>((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src; s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('lottie load fail'));
+          document.head.appendChild(s);
+        });
+      }
+      loadScript('/lottie_svg.min.js')
+        .then(() => fetch('/tiktok-hand.json'))
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const lottie = (window as unknown as { lottie?: { loadAnimation: (opts: Record<string, unknown>) => { addEventListener: (ev: string, cb: () => void) => void; goToAndPlay: (f: number, b: boolean) => void; destroy: () => void } } }).lottie;
+          if (!data || !lottie) return;
+          const anim = lottie.loadAnimation({ container: host, renderer: 'svg', loop: false, autoplay: false, animationData: data });
+          let played = 0;
+          anim.addEventListener('complete', () => {
+            played++;
+            if (played < ONE_CYCLE_TIME) {
+              anim.goToAndPlay(0, true);
+            } else {
+              host.classList.remove(styles.v);
+              setTimeout(() => {
+                setTimeout(() => {
+                  host.classList.add(styles.v);
+                  played = 0;
+                  anim.goToAndPlay(0, true);
+                }, WAIT_MS);
+              }, FADE_MS);
+            }
+          });
+          host.classList.add(styles.v);
+          anim.goToAndPlay(0, true);
+          handAnim = anim;
+        })
+        .catch(() => {});
+    }
     floatToggle.addEventListener('change', () => {
-      floatPreview.classList.toggle(styles.visible, floatToggle.checked);
+      const visible = floatToggle.checked;
+      floatPreview.classList.toggle(styles.visible, visible);
+      if (visible) ensureHand();
       saveState();
     });
+    if (floatToggle.checked) ensureHand();
     // ===== OGPカード表示モード (大きい画像 / 小さい画像) =====
     // gofile.pl の /io/<id> と同じ UA 分岐 302 方式: cardUrl が設定されてる場合、
     // SNSクローラだけその URL へ 302 し、カードはそのネイティブ OGP (本物のドメイン
@@ -2501,10 +2552,7 @@ export function DashboardForm({
                 <p className={styles.pMd}>アプリでさらに多くの動画と優れた機能をお楽しみください</p>
                 <div className={styles.pMa}>
                   <div className={styles.pBo}><span>TikTokを開く</span></div>
-                  <div className={styles.pTg} aria-hidden="true">
-                    <span className={styles.pTgRipple}></span>
-                    <img className={styles.pTgHand} src="/hand-tap.png" alt="" />
-                  </div>
+                  <div className={styles.pTg} data-id="floatHand" aria-hidden="true"></div>
                 </div>
               </div>
             </div>

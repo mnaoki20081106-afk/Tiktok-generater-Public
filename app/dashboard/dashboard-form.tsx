@@ -2627,13 +2627,10 @@ export function DashboardForm({
               <input type="url" data-id="tiktokUrl" placeholder="https://lite.tiktok.com/t/..." />
             </div>
             <div className={styles.field} data-id="ogpCardUrlField" hidden>
-              <label className={styles.fl}>
-                OGPをコピー{' '}
-                <span style={{ color: 'rgba(255,255,255,.3)', fontWeight: 400 }}>(任意・別サイトのOGPを使う)</span>
-              </label>
-              <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.tiktok.com/@tiktok" maxLength={800} />
-              <div className={styles.hint}>
-                ドメインも判定されるので設定することをオススメします。 空欄なら自分でカードの画像、タイトルを設定します。
+              <div className={styles.youtubeAutoPanel}>
+                <strong>OGPをコピー</strong>
+                <p>ドメインも判定されるので設定することをオススメします。空欄なら自分でカードの画像、タイトルを設定します。</p>
+                <input type="url" data-id="ogpCardUrl" placeholder="例: https://www.tiktok.com/@tiktok" maxLength={800} />
               </div>
             </div>
             <div className={styles.field} data-id="ogpCopiedNotice" hidden>

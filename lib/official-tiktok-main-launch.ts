@@ -1,44 +1,34 @@
 /**
- * 本家 TikTok(aid=1180, com.ss.iphone.ugc.Ame, Android com.ss.android.ugc.trill)の
- * 招待リンク専用の URL ビルダ。
+ * 本家 TikTok (aid=1180, com.ss.iphone.ugc.Ame, Android com.ss.android.ugc.trill)
+ * の招待リンクのワンクリック化。
  *
- * ## TikTok Lite(aid=473824)との違い
+ * ## 2026-12-21 ONECLICK_REPORT.md に基づく再実装
  *
- * Lite 招待(`lib/official-lite-launch.ts`)は LP HTML に `universal-data` JSON と
- * SSR 済みの `<a href>` が入っていて、TikTok が組み立てた完成形 URL をそのまま
- * 使える。本家(aid=1180)の pro_scan_code LP はそれが無く、CTA は JS が
- * runtime で生成する。SSR された完成形は 1 つだけ:
+ * レポートで判明した事実:
+ * - 招待トークン `share_page_data` は**短縮コードの 302 Location** に平文で入っている。
+ *   LP HTML(`pro_scan_code`)を取得する必要が無い。
+ * - 下流エンドポイント(`/t_only_redirect/`, `onelink.me/BAuo`)は LP 表示の証跡
+ *   (ttwid, wid, 表示ログ, impression 先行登録)を一切要求しない。
+ * - `wid` は LP 埋め込み JSON 発行だが**無しでも遷移とトークン運搬は成立**。
+ * - 実際の CTA が叩く形は:
+ *     `https://www.tiktokv.com/t_only_redirect/
+ *       ?redirect_url=<scheme>
+ *       &short_dl=<OneLink URL(af_dp は空)>
+ *       &decode_once=1`
+ *   クエリ名は `dl=` ではなく `short_dl=`。`af_dp` は空で、サーバーが
+ *   `decode_once=1` のとき `redirect_url` から scheme を補完する。
+ * - redirect_url の scheme は `snssdkonly1180://roma_redirect/?params_url=<痩せ LP>&spark_page=scan_code&share_page_data=<>&...`
+ *   (Smart App Banner の `webview?url=scan_code` とは別経路。使うのは roma_redirect)。
+ * - `/t_only_redirect/*` は www.tiktokv.com の AASA で **本家(com.ss.iphone.ugc.Ame) のみ** が claim
+ *   するので、既インストールの本家が Universal Link で起動し Lite にフォールバックしない。
  *
- *   <meta name="apple-itunes-app" content="app-id=1235601864,
- *     app-argument=snssdkonly1180://webview?url=scan_code?...&wid=<実際の wid>&..."/>
- *
- * この `app-argument` は、本家アプリを既にインストール済みの iPhone が LP を開いたとき
- * にページ上部の Smart App Banner が叩く scheme。TikTok サーバーが埋め込んでいるので
- * `wid`(リクエストごとに発行される 19 桁)と `share_page_data` が正しい値で入っている。
- * ワンクリック化の af_dp にはこれを**組み立て直さず**そのまま入れる。
- *
- * ## 返す URL の形
- *
- * pro_scan_code.dc6ed5f4.js の `Rg` 関数が吐くのと同じ中継形式:
- *
- *   https://www.tiktokv.com/t_only_redirect/
- *     ?redirect_url=<app-argument(そのまま)>
- *     &dl=<OneLink URL(af_dp に app-argument を 1 段エンコードで載せる)>
- *     &decode_once=1
- *
- * - `/t_only_redirect/*` は `www.tiktokv.com` の AASA で本家 TikTok
- *   (`com.ss.iphone.ugc.Ame`)**のみ** が claim。既インストール時は Universal Link が
- *   本家にだけ発火し、TikTok Lite(別アプリ)や Pro にはフォールバックしない。
- * - 未インストールは Safari が開き、サーバーが 302 で `dl=` の OneLink へ。
- *   `af_ios_url` / `af_android_url` を JP ストア固定にして AppsFlyer の geo
- *   ルーティング(US/MY にずれる)を無効化する。
- *
- * ## 招待者トラッキング
- *
- * `share_page_data`(spt2_... 271 文字)と `wid` は Smart App Banner の
- * app-argument から1バイトも変えずに運ぶ。OneLink 側の wid/pid/c/gd_label も
- * LP クエリからコピーする(wid は Smart App Banner と同じ値)。初回起動時に
- * AppsFlyer SDK がクリックと照合し、サーバーが share_page_data を検証して招待成立。
+ * ## 処理
+ * 1. 短縮(`www.tiktok.com/d/2/<code>/`)なら 1 段 302 を追って pro_scan_code LP URL を得る。
+ *    LP HTML は取得しない。
+ * 2. LP URL の query から `share_page_data` / `inc_pid` / `gd_label` / `wid`(あれば)等を抜く。
+ * 3. 痩せ版 LP URL を params_url として roma_redirect scheme を組む。
+ * 4. OneLink(`snssdk1180.onelink.me/BAuo`)を `af_dp=`(空) + pid + c + wid + JP ストア固定で組む。
+ * 5. `tiktokv.com/t_only_redirect/?redirect_url=<scheme>&short_dl=<OneLink>&decode_once=1` で包む。
  */
 
 const LAUNCH_ORIGIN = 'https://www.tiktokv.com';
@@ -46,6 +36,7 @@ const LAUNCH_PATH = '/t_only_redirect/';
 const ONELINK_HOST = 'snssdk1180.onelink.me';
 const ONELINK_PATH = '/BAuo';
 const MAIN_SCHEME_PROTOCOL = 'snssdkonly1180:';
+const MAIN_SCHEME_BASE = 'snssdkonly1180://roma_redirect/';
 const MAIN_AID = '1180';
 const MAIN_IOS_APP_ID = '1235601864';
 const MAIN_ANDROID_PACKAGE = 'com.ss.android.ugc.trill';
@@ -53,18 +44,28 @@ const IOS_STORE_JP = `https://apps.apple.com/jp/app/id${MAIN_IOS_APP_ID}`;
 const ANDROID_STORE_JP = `https://play.google.com/store/apps/details?id=${MAIN_ANDROID_PACKAGE}`;
 const CAMPAIGN = 'UG_Referral_JP';
 const INVITE_LP_PATH = '/ug/incentive/share/pro_scan_code';
+const SPARK_PAGE = 'scan_code';
 
 const IOS_USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
 const FETCH_TIMEOUT_MS = 8000;
-const MAX_HTML_BYTES = 4 * 1024 * 1024; // LP は実測 131 KB〜1.4 MB
 
 // -----------------------------------------------------------------------------
-// 入力判定(呼び出し側のガード用)
+// 判定(呼び出し側のガード用)
 // -----------------------------------------------------------------------------
 
-/** 本家 TikTok 公式の短縮招待リンク(`https://www.tiktok.com/d/2/<code>/`)か。 */
+function parseHttpUrl(raw: string): URL | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+/** 本家 TikTok 公式の短縮招待リンク(`https://www.tiktok.com/d/2/<code>/`) */
 export function isTikTokMainInviteShortLink(raw: string): boolean {
   const u = parseHttpUrl(raw);
   return (
@@ -78,7 +79,7 @@ export function isTikTokMainInviteShortLink(raw: string): boolean {
   );
 }
 
-/** 展開済み招待 LP で aid=1180 or share_app_id=1180 を持つものか。 */
+/** 展開済み招待 LP で aid=1180 or share_app_id=1180 を持つもの */
 export function isTikTokMainInviteLp(url: URL): boolean {
   return (
     url.protocol === 'https:' &&
@@ -91,342 +92,248 @@ export function isTikTokMainInviteLp(url: URL): boolean {
 }
 
 // -----------------------------------------------------------------------------
-// LP HTML からの抽出
+// 302 で展開(HTML は取らない。Location の URL だけ)
 // -----------------------------------------------------------------------------
 
-/** HTML 属性値を名前で取り出す(クオート有無両対応)。 */
-function htmlAttribute(tag: string, name: string): string | null {
-  const re = /\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-  for (const m of tag.matchAll(re)) {
-    if (m[1].toLowerCase() === name) return m[2] ?? m[3] ?? m[4] ?? '';
-  }
-  return null;
-}
-
-/** &amp; などの HTML エンティティだけ復元、URL の percent-encode は保持する。 */
-function decodeHtmlAttribute(value: string): string {
-  return value.replace(/&(?:amp|quot|apos|lt|gt|#\d+|#x[0-9a-f]+);/gi, (ent) => {
-    const named: Record<string, string> = {
-      '&amp;': '&',
-      '&quot;': '"',
-      '&apos;': "'",
-      '&lt;': '<',
-      '&gt;': '>',
-    };
-    if (named[ent.toLowerCase()]) return named[ent.toLowerCase()];
-    const hex = ent[2].toLowerCase() === 'x';
-    const code = Number.parseInt(ent.slice(hex ? 3 : 2, -1), hex ? 16 : 10);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ent;
-  });
-}
-
-function parseHttpUrl(raw: unknown): URL | null {
-  if (typeof raw !== 'string' || !raw) return null;
+async function follow302ToLp(shortUrl: string): Promise<URL> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  let res: Response;
   try {
-    const u = new URL(raw);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u : null;
-  } catch {
-    return null;
+    res = await fetch(shortUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': IOS_USER_AGENT,
+        Accept: 'text/html,application/xhtml+xml',
+        'Accept-Language': 'ja-JP,ja;q=0.9',
+      },
+    });
+  } finally {
+    clearTimeout(timer);
   }
+  if (res.status !== 301 && res.status !== 302 && res.status !== 303 && res.status !== 307 && res.status !== 308) {
+    throw new Error(`招待短縮の 302 展開に失敗(status=${res.status})`);
+  }
+  const loc = res.headers.get('location');
+  if (!loc) throw new Error('招待短縮に Location ヘッダが無い');
+  let abs: URL;
+  try {
+    abs = new URL(loc, shortUrl);
+  } catch {
+    throw new Error('招待短縮の Location が URL として不正');
+  }
+  if (!isTikTokMainInviteLp(abs)) {
+    throw new Error('展開先が本家 TikTok 招待 LP ではない');
+  }
+  return abs;
 }
 
-export interface MainLaunchArtifacts {
-  /** `app-argument` の値(snssdkonly1180:// から始まる)。本家アプリが呼ばれたときに受け取る scheme。 */
-  appArgument: string;
-  /** Smart App Banner の `app-id`(常に 1235601864 のはず)。 */
-  iosAppId: string;
-  /** Smart App Banner の app-argument に入っていた `wid`(サーバー発行、19 桁)。 */
-  wid: string;
-  /** app-argument の中の `share_page_data`(トラッキングの要)。 */
+// -----------------------------------------------------------------------------
+// 招待トークンの抽出
+// -----------------------------------------------------------------------------
+
+export interface MainInviteTokens {
+  /** 招待トークン(spt2_... 271 文字前後)。必須 */
   sharePageData: string;
-  /** その他 OneLink 側にも載せる必要がある招待パラメータ。 */
+  /** `coin_referral_onelink_scan_code_support_mentor` 等。必須(通常固定だが LP の値を優先) */
   incPid: string;
+  /** `click_wap_coin_scan_code_support_mentor` 等。必須 */
   gdLabel: string;
-  mediaSource: string;
+  /** LP URL(302 展開 or そのまま)。痩せ params_url を組むのに使う */
+  lpUrl: URL;
+  /** あれば使う(無しでもトラッキング成立。レポート検証済み) */
+  wid?: string;
+}
+
+export function extractMainInviteTokens(lpUrl: URL): MainInviteTokens | null {
+  const sharePageData = lpUrl.searchParams.get('share_page_data');
+  const incPid = lpUrl.searchParams.get('inc_pid');
+  const gdLabel = lpUrl.searchParams.get('gd_label');
+  if (!sharePageData || !incPid || !gdLabel) return null;
+  // トークン形式(spt2_ または類似の base64url 風)の最低限の衛生検査
+  if (!/^[A-Za-z0-9_\-]{40,512}$/.test(sharePageData)) return null;
+  const wid = lpUrl.searchParams.get('wid');
+  const tokens: MainInviteTokens = { sharePageData, incPid, gdLabel, lpUrl };
+  if (wid && /^\d{10,25}$/.test(wid)) tokens.wid = wid;
+  return tokens;
+}
+
+// -----------------------------------------------------------------------------
+// 痩せ版 LP URL(scheme の params_url 用)
+// -----------------------------------------------------------------------------
+
+/**
+ * scheme の `params_url` に入れる痩せ LP URL を組む。
+ * レポート 5.1 節: 実際の CTA は params_url に `enter_from` / `inc_target_url` /
+ * `is_inc_roma` / `utm_campaign` / `utm_source` 程度まで絞ったものを入れている。
+ * share_page_data はこちらには入れず、scheme のトップレベルパラメータとして出す。
+ */
+function buildThinParamsUrl(lpUrl: URL): string {
+  const keep = new Set([
+    'enter_from',
+    'inc_target_url',
+    'is_inc_roma',
+    'utm_campaign',
+    'utm_source',
+    'aid',
+    'share_app_id',
+    'share_region',
+    'region',
+  ]);
+  const thin = new URL(`https://${lpUrl.hostname}${lpUrl.pathname}`);
+  for (const [k, v] of lpUrl.searchParams.entries()) {
+    if (keep.has(k)) thin.searchParams.set(k, v);
+  }
+  if (!thin.searchParams.has('aid')) thin.searchParams.set('aid', MAIN_AID);
+  return thin.toString();
+}
+
+// -----------------------------------------------------------------------------
+// scheme / OneLink / 中継の組み立て
+// -----------------------------------------------------------------------------
+
+/**
+ * `snssdkonly1180://roma_redirect/?params_url=<痩せ LP>&spark_page=scan_code
+ *   &share_page_data=<>&inc_pid=<>&gd_label=<>&incentive_redirect=1[&wid=<>]`
+ */
+function buildMainScheme(tokens: MainInviteTokens): string {
+  const q = new URLSearchParams();
+  q.set('params_url', buildThinParamsUrl(tokens.lpUrl));
+  q.set('spark_page', SPARK_PAGE);
+  q.set('share_page_data', tokens.sharePageData);
+  q.set('inc_pid', tokens.incPid);
+  q.set('gd_label', tokens.gdLabel);
+  q.set('incentive_redirect', '1');
+  if (tokens.wid) q.set('wid', tokens.wid);
+  return `${MAIN_SCHEME_BASE}?${q.toString()}`;
 }
 
 /**
- * LP HTML の `<meta name="apple-itunes-app">` から app-argument を抜き、必要な
- * 招待パラメータ(wid / share_page_data / inc_pid / gd_label / media_source)を取り出す。
- *
- * app-argument の形式(実測):
- *   snssdkonly1180://webview?url=scan_code?<N 個のクエリ>&target_handler=incentive_campaign&...
- *
- * `url=scan_code?...` の "?" は URL としては不正な生の `?` で、percent-encode すると
- * アプリ側がパースを変えて壊れる。そのため **1 バイトも変えず**にそのまま使う。
- * パラメータだけは URL パースで拾う必要があるので、`?` 以降を強引に切り出す。
+ * `https://snssdk1180.onelink.me/BAuo?domain_source=tiktok&af_dp=&pid=<>&c=UG_Referral_JP
+ *   &is_retargeting=true&media_source=<>&gd_label=<>&af_ios_url=<JP>&af_android_url=<trill>
+ *   &af_android_store_csl=t&af_web_dp=https://www.tiktok.com[&wid=<>]`
+ * af_dp は**空**。サーバーが `decode_once=1` 中継経由で redirect_url から補完する。
  */
-export function extractMainLaunchArtifacts(html: string): MainLaunchArtifacts | null {
-  const metaMatch = html.match(
-    /<meta\b[^>]*name=["']apple-itunes-app["'][^>]*>/i,
-  );
-  if (!metaMatch) return null;
-  const content = htmlAttribute(metaMatch[0], 'content');
-  if (!content) return null;
-  const decoded = decodeHtmlAttribute(content);
-
-  // content="app-id=1235601864, app-argument=snssdkonly1180://..."
-  const appIdMatch = decoded.match(/\bapp-id\s*=\s*(\d+)/i);
-  const appArgMatch = decoded.match(/\bapp-argument\s*=\s*(.+)$/i);
-  if (!appIdMatch || !appArgMatch) return null;
-  const iosAppId = appIdMatch[1];
-  const appArgument = appArgMatch[1].trim();
-  if (iosAppId !== MAIN_IOS_APP_ID) return null;
-  if (!appArgument.startsWith(MAIN_SCHEME_PROTOCOL + '//')) return null;
-
-  // app-argument は `scheme://webview?url=scan_code?<inner>&<outer>` 形。URL パーサに
-  // 食わせると `url=scan_code` までを値と見るので、`?` の位置で手動で分割して扱う。
-  const qIdx = appArgument.indexOf('?');
-  if (qIdx < 0) return null;
-  // すべてのクエリ("url=" から目的の "incentive_redirect=1" まで)をフラットに読む。
-  // `url=scan_code?a=b&c=d` 形式なので、`url=` の値部分の中にさらに & が並ぶ。
-  // 1 層目の & を全部拾えば、目的のキーは必ず拾える(重複キーは最初の値を採用)。
-  const flat = new Map<string, string>();
-  for (const part of appArgument.slice(qIdx + 1).split('&')) {
-    const eq = part.indexOf('=');
-    const rawKey = eq >= 0 ? part.slice(0, eq) : part;
-    const rawVal = eq >= 0 ? part.slice(eq + 1) : '';
-    let key = rawKey;
-    let val = rawVal;
-    try {
-      key = decodeURIComponent(rawKey);
-    } catch {
-      /* keep raw */
-    }
-    try {
-      val = decodeURIComponent(rawVal);
-    } catch {
-      /* keep raw */
-    }
-    if (!flat.has(key)) flat.set(key, val);
-  }
-
-  // url=scan_code?<inner>&... の "url=" 値には "scan_code?inner" が入り、そこから
-  // `?` で inner を切り出せば更にパラメータが拾える。
-  const urlVal = flat.get('url') || '';
-  const inner = urlVal.includes('?') ? urlVal.slice(urlVal.indexOf('?') + 1) : '';
-  for (const part of inner.split('&')) {
-    const eq = part.indexOf('=');
-    const rawKey = eq >= 0 ? part.slice(0, eq) : part;
-    const rawVal = eq >= 0 ? part.slice(eq + 1) : '';
-    let key = rawKey;
-    let val = rawVal;
-    try {
-      key = decodeURIComponent(rawKey);
-    } catch {
-      /* keep raw */
-    }
-    try {
-      val = decodeURIComponent(rawVal);
-    } catch {
-      /* keep raw */
-    }
-    if (!flat.has(key)) flat.set(key, val);
-  }
-
-  const wid = flat.get('wid') || '';
-  const sharePageData = flat.get('share_page_data') || '';
-  const incPid = flat.get('inc_pid') || '';
-  const gdLabel = flat.get('gd_label') || '';
-  const mediaSource = flat.get('media_source') || incPid;
-
-  if (!/^\d{10,25}$/.test(wid)) return null;
-  if (!sharePageData || !sharePageData.startsWith('spt2_')) return null;
-  if (!incPid) return null;
-
-  return {
-    appArgument,
-    iosAppId,
-    wid,
-    sharePageData,
-    incPid,
-    gdLabel,
-    mediaSource,
-  };
-}
-
-// -----------------------------------------------------------------------------
-// 最終 URL 組み立て
-// -----------------------------------------------------------------------------
-
-/** OneLink URL(`snssdk1180.onelink.me/BAuo`)を af_dp 込みで組み立てる。 */
-function buildMainOneLink(artifacts: MainLaunchArtifacts): string {
+function buildMainOneLink(tokens: MainInviteTokens): string {
   const u = new URL(`https://${ONELINK_HOST}${ONELINK_PATH}`);
   u.searchParams.set('domain_source', 'tiktok');
-  u.searchParams.set('af_dp', artifacts.appArgument);
-  u.searchParams.set('pid', artifacts.incPid);
-  u.searchParams.set('wid', artifacts.wid);
+  u.searchParams.set('af_dp', ''); // 空: /t_only_redirect/ 中継がサーバーで補完
+  u.searchParams.set('pid', tokens.incPid);
   u.searchParams.set('c', CAMPAIGN);
   u.searchParams.set('is_retargeting', 'true');
-  u.searchParams.set('af_web_dp', 'https://www.tiktok.com');
-  u.searchParams.set('af_android_store_csl', 't');
-  if (artifacts.gdLabel) u.searchParams.set('gd_label', artifacts.gdLabel);
-  if (artifacts.mediaSource) u.searchParams.set('media_source', artifacts.mediaSource);
-  // JP ストア固定(AppsFlyer の geo で US/MY にずれないように)
+  u.searchParams.set('media_source', tokens.incPid);
+  u.searchParams.set('gd_label', tokens.gdLabel);
   u.searchParams.set('af_ios_url', IOS_STORE_JP);
   u.searchParams.set('af_android_url', ANDROID_STORE_JP);
-  u.searchParams.set('af_force_deeplink', 'true');
+  u.searchParams.set('af_android_store_csl', 't');
+  u.searchParams.set('af_web_dp', 'https://www.tiktok.com');
+  if (tokens.wid) u.searchParams.set('wid', tokens.wid);
   return u.toString();
 }
 
 /**
- * app-argument とパラメータから、最終的な `t_only_redirect/` 中継 URL を組み立てる。
- *
- * `redirect_url=<scheme>` と `dl=<OneLink>` の両方に Smart App Banner の
- * app-argument(scheme)を 1 バイトも変えずに載せる。share_page_data は scheme の
- * 中にすでに入っているので三層エンコードの問題は起きない。
+ * `https://www.tiktokv.com/t_only_redirect/?redirect_url=<scheme>&short_dl=<OneLink>&decode_once=1`
  */
-export function buildOfficialTikTokMainLaunchUrl(
-  artifacts: MainLaunchArtifacts,
-): string {
-  const relay = new URL(LAUNCH_PATH, LAUNCH_ORIGIN);
-  const oneLink = buildMainOneLink(artifacts);
-  // URLSearchParams.set で scheme を入れると `:` `/` `?` `&` `=` が
-  // percent-encode されて 1 段エンコードの形になる。これは Rg(pro_scan_code JS)の
-  // 挙動と同じ。
-  relay.searchParams.set('redirect_url', artifacts.appArgument);
-  relay.searchParams.set('dl', oneLink);
-  relay.searchParams.set('decode_once', '1');
-  return relay.toString();
+export function buildOfficialTikTokMainLaunchUrl(tokens: MainInviteTokens): string {
+  const scheme = buildMainScheme(tokens);
+  const oneLink = buildMainOneLink(tokens);
+  const u = new URL(`${LAUNCH_ORIGIN}${LAUNCH_PATH}`);
+  u.searchParams.set('redirect_url', scheme);
+  u.searchParams.set('short_dl', oneLink);
+  u.searchParams.set('decode_once', '1');
+  return u.toString();
 }
 
-/** 保存済み URL の形式検証(再保存時にも使う)。 */
-export function validateOfficialTikTokMainLaunchUrl(raw: string): boolean {
-  const outer = parseHttpUrl(raw);
-  if (
-    !outer ||
-    outer.protocol !== 'https:' ||
-    outer.origin !== LAUNCH_ORIGIN ||
-    outer.pathname !== LAUNCH_PATH ||
-    outer.searchParams.get('decode_once') !== '1' ||
-    outer.username ||
-    outer.password ||
-    outer.port
-  )
-    return false;
+// -----------------------------------------------------------------------------
+// 検証(組み立てた URL が仕様どおりか)
+// -----------------------------------------------------------------------------
 
-  const redirect = outer.searchParams.get('redirect_url') || '';
-  const dl = outer.searchParams.get('dl') || '';
-  if (!redirect.startsWith(MAIN_SCHEME_PROTOCOL + '//')) return false;
-  const dlUrl = parseHttpUrl(dl);
-  if (
-    !dlUrl ||
-    dlUrl.protocol !== 'https:' ||
-    dlUrl.hostname !== ONELINK_HOST ||
-    dlUrl.pathname !== ONELINK_PATH
-  )
+export function validateOfficialTikTokMainLaunchUrl(raw: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
     return false;
+  }
+  if (u.origin !== LAUNCH_ORIGIN) return false;
+  if (u.pathname !== LAUNCH_PATH) return false;
+  if (u.searchParams.get('decode_once') !== '1') return false;
+
+  const redirectUrl = u.searchParams.get('redirect_url');
+  if (!redirectUrl || !redirectUrl.startsWith(MAIN_SCHEME_BASE)) return false;
+  // scheme は roma_redirect 形で、share_page_data と spark_page を持つ
+  try {
+    const schemeQ = new URL(redirectUrl.replace(MAIN_SCHEME_PROTOCOL, 'https:'));
+    if (schemeQ.searchParams.get('spark_page') !== SPARK_PAGE) return false;
+    const spd = schemeQ.searchParams.get('share_page_data');
+    if (!spd || !/^[A-Za-z0-9_\-]{40,512}$/.test(spd)) return false;
+    if (!schemeQ.searchParams.get('inc_pid')) return false;
+  } catch {
+    return false;
+  }
+
+  const shortDl = u.searchParams.get('short_dl');
+  if (!shortDl) return false;
+  let dlUrl: URL;
+  try {
+    dlUrl = new URL(shortDl);
+  } catch {
+    return false;
+  }
+  if (dlUrl.protocol !== 'https:') return false;
+  if (dlUrl.hostname !== ONELINK_HOST) return false;
+  if (dlUrl.pathname !== ONELINK_PATH) return false;
+  // af_dp は空
+  if ((dlUrl.searchParams.get('af_dp') ?? '') !== '') return false;
   if (dlUrl.searchParams.get('c') !== CAMPAIGN) return false;
-  if (dlUrl.searchParams.get('af_force_deeplink') !== 'true') return false;
   if (dlUrl.searchParams.get('af_ios_url') !== IOS_STORE_JP) return false;
   if (dlUrl.searchParams.get('af_android_url') !== ANDROID_STORE_JP) return false;
-  if (!/^\d{10,25}$/.test(dlUrl.searchParams.get('wid') || '')) return false;
+  if (!dlUrl.searchParams.get('pid')) return false;
+
   return true;
 }
 
 // -----------------------------------------------------------------------------
-// HTML → 最終 URL(サーバー側で呼ぶフルパイプライン)
+// リゾルバ(短縮 or LP の文字列 → launchUrl)
 // -----------------------------------------------------------------------------
 
-async function fetchLpHtml(url: string): Promise<string> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: {
-        'user-agent': IOS_USER_AGENT,
-        accept: 'text/html,application/xhtml+xml',
-      },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) throw new Error(`招待LPが HTTP ${res.status} を返しました。`);
-    const declared = Number(res.headers.get('content-length') || 0);
-    if (declared > 0 && declared > MAX_HTML_BYTES) {
-      throw new Error(`招待LPが大きすぎます(${declared} bytes)。`);
-    }
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.length > MAX_HTML_BYTES) throw new Error('招待LPが大きすぎます。');
-    return new TextDecoder('utf-8').decode(buf);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function followOneRedirect(url: string): Promise<string> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      method: 'GET',
-      redirect: 'manual',
-      cache: 'no-store',
-      headers: { 'user-agent': IOS_USER_AGENT },
-      signal: ctrl.signal,
-    });
-    if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get('location');
-      if (!loc) throw new Error('短縮リンクに Location ヘッダがありません。');
-      return new URL(loc, url).toString();
-    }
-    // 既にリダイレクトされていた/follow で解決済みなら url をそのまま使う
-    return url;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export interface MainInviteResolution {
+  /** 302 展開後の pro_scan_code LP URL */
   landingUrl: string;
+  /** 組み立てた中継 URL(本家 Universal Link 発火対象) */
   launchUrl: string;
-  artifacts: MainLaunchArtifacts;
+  /** 抽出したトークン一式 */
+  tokens: MainInviteTokens;
 }
 
-/**
- * 短縮入口 or LP URL を受け取り、本家 TikTok 招待の最終 URL
- * (`tiktokv.com/t_only_redirect/?...`)まで解決する。サーバー側で呼ぶ。
- */
 export async function resolveOfficialTikTokMainInviteUrl(
   raw: string,
 ): Promise<MainInviteResolution> {
   const trimmed = raw.trim();
   if (!trimmed) throw new Error('招待リンクが空です。');
 
-  const input = parseHttpUrl(trimmed);
-  if (!input) throw new Error('招待リンクが URL として不正です。');
-
-  let landingUrl: string;
+  let lpUrl: URL;
   if (isTikTokMainInviteShortLink(trimmed)) {
-    landingUrl = await followOneRedirect(trimmed);
-  } else if (isTikTokMainInviteLp(input)) {
-    landingUrl = input.toString();
+    lpUrl = await follow302ToLp(trimmed);
   } else {
-    throw new Error('本家 TikTok の招待リンク(/d/2/... または aid=1180 の招待LP)ではありません。');
+    const parsed = parseHttpUrl(trimmed);
+    if (!parsed || !isTikTokMainInviteLp(parsed)) {
+      throw new Error('本家 TikTok 招待リンク(短縮 or LP)ではありません。');
+    }
+    lpUrl = parsed;
   }
 
-  const lpUrl = parseHttpUrl(landingUrl);
-  if (!lpUrl || !isTikTokMainInviteLp(lpUrl)) {
-    throw new Error('展開先が本家 TikTok の招待LPではありません。');
+  const tokens = extractMainInviteTokens(lpUrl);
+  if (!tokens) {
+    throw new Error('招待 LP URL から share_page_data / inc_pid / gd_label を抽出できませんでした。');
   }
 
-  const html = await fetchLpHtml(landingUrl);
-  const artifacts = extractMainLaunchArtifacts(html);
-  if (!artifacts) {
-    throw new Error(
-      '招待LPの Smart App Banner から本家 TikTok の app-argument / wid / share_page_data を取り出せませんでした。',
-    );
-  }
-
-  // LP クエリと app-argument の share_page_data が同じ招待を指していることを確認する。
-  if (lpUrl.searchParams.get('share_page_data') !== artifacts.sharePageData) {
-    throw new Error('LP の share_page_data と Smart App Banner の share_page_data が一致しません。');
-  }
-
-  const launchUrl = buildOfficialTikTokMainLaunchUrl(artifacts);
+  const launchUrl = buildOfficialTikTokMainLaunchUrl(tokens);
   if (!validateOfficialTikTokMainLaunchUrl(launchUrl)) {
     throw new Error('組み立てた t_only_redirect URL が内部検証で不正と判定されました。');
   }
 
-  return { landingUrl, launchUrl, artifacts };
+  return { landingUrl: lpUrl.toString(), launchUrl, tokens };
 }

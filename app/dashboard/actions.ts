@@ -12,6 +12,11 @@ import {
   buildOneClickInviteOneLink,
   isTikTokInviteLink,
 } from '@/lib/one-click-redirect';
+import {
+  isTikTokMainInviteLp,
+  isTikTokMainInviteShortLink,
+  resolveOfficialTikTokMainInviteUrl,
+} from '@/lib/official-tiktok-main-launch';
 
 function randomSlug() {
   return `site-${randomUUID().slice(0, 8)}`;
@@ -121,7 +126,16 @@ export async function setDefaultRedirectUrl(url: string, oneClick: boolean = fal
       );
     }
     try {
-      finalUrl = await buildOneClickInviteOneLink(trimmed);
+      // 本家 TikTok (aid=1180) は Lite とは完全に別の中継形式が必要なので
+      // `lib/official-tiktok-main-launch.ts` の新リゾルバを使う。
+      // (buildOneClickInviteOneLink 旧実装は Lite 向け形式で本家 scheme を包むため使わない)
+      const parsed = (() => { try { return new URL(trimmed); } catch { return null; } })();
+      if (isTikTokMainInviteShortLink(trimmed) || (parsed && isTikTokMainInviteLp(parsed))) {
+        const resolved = await resolveOfficialTikTokMainInviteUrl(trimmed);
+        finalUrl = resolved.launchUrl;
+      } else {
+        finalUrl = await buildOneClickInviteOneLink(trimmed);
+      }
       compressed = true;
     } catch (e) {
       throw new Error('ワンクリック化に失敗しました: ' + (e instanceof Error ? e.message : String(e)));

@@ -1749,6 +1749,18 @@ export async function generateDestinationUrl(
     if (isTikTokLiteOneLink(rawUrl)) {
       return { url: rawUrl.trim(), mode: 'onelink', removed: [], liteForced: false };
     }
+
+    /*
+     * 本家 TikTok の組み立て済み中継 URL(tiktokv.com/t_only_redirect/?...) は、
+     * そのまま遷移先にする。ここを素通りさせると Lite OneLink に Expand →
+     * buildUrl(forceLite=true) へ落ちて、せっかく本家向けに作ったリンクを
+     * Lite ラッパーで包み直してしまう(= Lite が開く)。
+     * 標準リダイレクト先にワンクリック化を適用したあと、新規サイト保存で
+     * defaultRedirect がこの URL になるため、検出をここに置く必要がある。
+     */
+    if (validateOfficialTikTokMainLaunchUrl(rawUrl.trim())) {
+      return { url: rawUrl.trim(), mode: 'onelink', removed: [], liteForced: false };
+    }
   }
 
   let source = input.toString();

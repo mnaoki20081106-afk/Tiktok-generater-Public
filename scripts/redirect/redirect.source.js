@@ -18,7 +18,10 @@
 //  - ネイティブスクロールが起きたあとの touchend はアプリを開く操作とみなされない。
 //    そこで touchmove を preventDefault してネイティブスクロールを止め、指の移動量だけ
 //    JSでスクロールさせる。見た目は普通に動き、iOSからは「触れて離す」操作のまま。
-//  - 遷移先とビーコンは go() の window.location.href と /api/visit-tap だけ。別経路は増やさない。
+//  - 遷移先は /t/<slug>?h=<encoded> のサーバー 302 リレー。計測はリレー側でDB書き。
+//    直で href に navigate すると、Universal Link(OneLink) 発火時に sendBeacon が
+//    アプリ handoff より先に flush できず、タップが 0 件になる。リレー経由なら
+//    302 を返した時点で計測は済んでいる。
 (function () {
   var cfg = (window.__plc) || {};
   var href = cfg.h;
@@ -26,18 +29,13 @@
   var tapped = false;
 
   function go() {
-    if (!tapped) {
-      tapped = true;
-      try {
-        var b = JSON.stringify({ slug: slug });
-        if (!(navigator.sendBeacon && navigator.sendBeacon('/api/visit-tap', b))) {
-          fetch('/api/visit-tap', { method: 'POST', body: b, keepalive: true }).catch(function () {});
-        }
-      } catch (e) {}
-    }
+    if (tapped) return;
+    tapped = true;
     try {
-      window.location.href = href;
-    } catch (e) {}
+      window.location.href = '/t/' + encodeURIComponent(slug) + '?h=' + encodeURIComponent(href);
+    } catch (e) {
+      try { window.location.href = href; } catch (e2) {}
+    }
   }
 
   document.addEventListener('click', go);

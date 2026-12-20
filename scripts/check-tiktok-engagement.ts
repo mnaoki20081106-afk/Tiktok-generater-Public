@@ -14,10 +14,12 @@ assert.equal(sliderToLikeCount(500), 125_000);
 assert.equal(sliderToLikeCount(1_000), 1_000_000);
 assert.equal(sliderToLikeCount(likeCountToSlider(125_000)), 125_000);
 
+// 現在の比率範囲: comments 4-25%, saves 40-80%, shares 3-15%(#134)。
+// capBelowLikes で likes-1 を超えない(#135)。
 const minimums = createTikTokEngagementCounts(100_000, () => 0);
-assert.deepEqual(minimums, { likes: 100_000, comments: 8_000, saves: 80_000, shares: 5_000 });
+assert.deepEqual(minimums, { likes: 100_000, comments: 4_000, saves: 40_000, shares: 3_000 });
 const maximums = createTikTokEngagementCounts(100_000, () => 1);
-assert.deepEqual(maximums, { likes: 100_000, comments: 12_000, saves: 120_000, shares: 7_000 });
+assert.deepEqual(maximums, { likes: 100_000, comments: 25_000, saves: 80_000, shares: 15_000 });
 
 const xMinimums = createXEngagementCounts(100_000, () => 0);
 assert.deepEqual(xMinimums, { likes: 100_000, comments: 6_500, reposts: 15_000 });

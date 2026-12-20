@@ -1665,13 +1665,28 @@ export async function generateDestinationUrl(
      *   - 展開済み招待LP: `tiktok.com/ug/incentive/share/pro_scan_code?aid=1180|share_app_id=1180`
      */
     const trimmedRaw = rawUrl.trim();
-    const isMainInviteLp =
-      INVITE_LP_HOST_RE.test(input.hostname) &&
-      INVITE_LP_PATH_RE.test(input.pathname) &&
-      (input.searchParams.get('aid') === '1180' ||
-        input.searchParams.get('share_app_id') === '1180');
-    if (isTikTokMainShortInvite(trimmedRaw) || isMainInviteLp) {
-      const direct = await buildOneClickInviteOneLink(trimmedRaw);
+    const isMainInviteLpInput = (u: URL): boolean =>
+      INVITE_LP_HOST_RE.test(u.hostname) &&
+      INVITE_LP_PATH_RE.test(u.pathname) &&
+      (u.searchParams.get('aid') === '1180' ||
+        u.searchParams.get('share_app_id') === '1180');
+    // 短縮入口は CORS 制約のため buildOneClickInviteOneLink の内部 fetch が
+    // ブラウザから直接 tiktok.com を叩けない。既存 Lite 経路と同じく
+    // サーバー側の /api/expand(expandShortUrl)で LP に展開してから判定・組み立てる。
+    let mainLpUrl: string | null = null;
+    if (isTikTokMainShortInvite(trimmedRaw)) {
+      const expanded = await expandShortUrl(trimmedRaw);
+      const expandedUrl = expanded ? parseHttpUrl(expanded) : null;
+      if (expandedUrl && isMainInviteLpInput(expandedUrl)) {
+        mainLpUrl = expandedUrl.toString();
+      }
+    } else if (isMainInviteLpInput(input)) {
+      mainLpUrl = input.toString();
+    }
+    if (mainLpUrl) {
+      // 展開済み LP を渡せば buildOneClickInviteOneLink は fetch せずに
+      // ビルドだけ行う(isTikTokLiteInviteLp 分岐)ので、ブラウザから呼んでも安全。
+      const direct = await buildOneClickInviteOneLink(mainLpUrl);
       return { url: direct, mode: 'onelink', removed: [], liteForced: false };
     }
 

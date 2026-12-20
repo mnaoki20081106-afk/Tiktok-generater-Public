@@ -17,9 +17,11 @@ import {
   validateOfficialLiteLaunchUrl,
 } from './official-lite-launch.ts';
 import {
-  buildOneClickInviteOneLink,
-  isTikTokMainShortInvite,
-} from './one-click-redirect.ts';
+  isTikTokMainInviteLp,
+  isTikTokMainInviteShortLink,
+  resolveOfficialTikTokMainInviteUrl,
+  validateOfficialTikTokMainLaunchUrl,
+} from './official-tiktok-main-launch.ts';
 
 export const BTN_LABEL = 'URLを抽出＆自動生成';
 
@@ -1650,44 +1652,58 @@ export async function generateDestinationUrl(
 
   if (Object.keys(overrides).length === 0) {
     /*
-     * 本家 TikTok (aid=1180) の招待リンクは、Lite 用のビルダ(forceLite=true の buildUrl)に
-     * 通してしまうと OneLink が Lite の /4P4E / snssdk473824 / id6447160980 ラッパーに
-     * 載せ替えられ、本家ではなく Lite が開いてしまう。
-     *
-     * 本家向けは専用の `buildOneClickInviteOneLink` で
-     *   https://www.tiktokv.com/t_only_redirect/?redirect_url=snssdkonly1180://webview?url=<task.html>...&dl=<snssdk1180.onelink.me/BAuo?...>&decode_once=1
-     * を組み立てる。t_only_redirect の AASA は本家 TikTok(com.ss.iphone.ugc.Ame,
-     * id=1235601864)のみが claim しているため、既インストール時は Universal Link で
-     * 本家にだけ発火する(Lite フォールバックが起きない)。
+     * 本家 TikTok (aid=1180) の招待リンクは Lite とは完全に別経路で処理する。
+     * `lib/official-tiktok-main-launch.ts` が招待LPの Smart App Banner から
+     * app-argument(本物の wid 入り)を抜き、`tiktokv.com/t_only_redirect/?...` に
+     * 包んで返す。この中継 path の AASA は本家 TikTok(com.ss.iphone.ugc.Ame)
+     * のみが claim するため、既インストール時は本家だけに Universal Link が発火し、
+     * Lite にはフォールバックしない。Lite 固有の forceLite ビルダは通さない。
      *
      * 対象:
      *   - 短縮入口: `https://www.tiktok.com/d/2/<code>/`
      *   - 展開済み招待LP: `tiktok.com/ug/incentive/share/pro_scan_code?aid=1180|share_app_id=1180`
+     *
+     * 実行場所:
+     *   - ブラウザ: /api/expand に includeMainLaunchUrl=true で投げる(CORS 回避)。
+     *   - サーバー(Node): モジュールを直接呼ぶ。
      */
     const trimmedRaw = rawUrl.trim();
-    const isMainInviteLpInput = (u: URL): boolean =>
-      INVITE_LP_HOST_RE.test(u.hostname) &&
-      INVITE_LP_PATH_RE.test(u.pathname) &&
-      (u.searchParams.get('aid') === '1180' ||
-        u.searchParams.get('share_app_id') === '1180');
-    // 短縮入口は CORS 制約のため buildOneClickInviteOneLink の内部 fetch が
-    // ブラウザから直接 tiktok.com を叩けない。既存 Lite 経路と同じく
-    // サーバー側の /api/expand(expandShortUrl)で LP に展開してから判定・組み立てる。
-    let mainLpUrl: string | null = null;
-    if (isTikTokMainShortInvite(trimmedRaw)) {
-      const expanded = await expandShortUrl(trimmedRaw);
-      const expandedUrl = expanded ? parseHttpUrl(expanded) : null;
-      if (expandedUrl && isMainInviteLpInput(expandedUrl)) {
-        mainLpUrl = expandedUrl.toString();
+    if (isTikTokMainInviteShortLink(trimmedRaw) || isTikTokMainInviteLp(input)) {
+      let launchUrl: string | null = null;
+      if (typeof window !== 'undefined') {
+        try {
+          const res = await fetch(EXPAND_ENDPOINT, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ url: trimmedRaw, includeMainLaunchUrl: true }),
+          });
+          const data = (await res.json().catch(() => null)) as
+            | { launchUrl?: unknown; error?: unknown }
+            | null;
+          if (
+            typeof data?.launchUrl === 'string' &&
+            validateOfficialTikTokMainLaunchUrl(data.launchUrl)
+          ) {
+            launchUrl = data.launchUrl;
+          } else if (typeof data?.error === 'string') {
+            throw new Error(data.error);
+          } else {
+            throw new Error('本家 TikTok 招待LPの解析に失敗しました。');
+          }
+        } catch (e) {
+          throw new Error(
+            '本家 TikTok 招待リンクの処理に失敗しました: ' +
+              (e instanceof Error ? e.message : String(e)),
+          );
+        }
+      } else {
+        const resolved = await resolveOfficialTikTokMainInviteUrl(trimmedRaw);
+        launchUrl = resolved.launchUrl;
       }
-    } else if (isMainInviteLpInput(input)) {
-      mainLpUrl = input.toString();
-    }
-    if (mainLpUrl) {
-      // 展開済み LP を渡せば buildOneClickInviteOneLink は fetch せずに
-      // ビルドだけ行う(isTikTokLiteInviteLp 分岐)ので、ブラウザから呼んでも安全。
-      const direct = await buildOneClickInviteOneLink(mainLpUrl);
-      return { url: direct, mode: 'onelink', removed: [], liteForced: false };
+      if (!launchUrl) {
+        throw new Error('本家 TikTok 招待リンクの解析に失敗しました。');
+      }
+      return { url: launchUrl, mode: 'onelink', removed: [], liteForced: false };
     }
 
     /*

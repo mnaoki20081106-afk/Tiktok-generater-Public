@@ -85,6 +85,16 @@ interface Variant {
   iosStoreUrl: string;
   /** Android ストア URL(JP 版パッケージ固定)。 */
   androidStoreUrl: string;
+  /**
+   * Applink 中継 URL(tiktokv.com/<applinkPath>)のパス名。
+   * pro_scan_code.dc6ed5f4.js の内部テーブルより:
+   *   pro_jp (473824): "/lite_redirect/"
+   *   t_only (1180)  : "/t_only_redirect/"
+   * この中継は aid ごとに別のアプリが AASA で claim しているため、
+   * Universal Link が **正しいアプリ側へしか** 発火しない。
+   * `null` のとき、本モジュールは中継を使わず OneLink を直で返す。
+   */
+  applinkPathname: string | null;
 }
 
 const VARIANTS: Record<VariantKey, Variant> = {
@@ -101,6 +111,10 @@ const VARIANTS: Record<VariantKey, Variant> = {
     iosStoreUrl: 'https://apps.apple.com/jp/app/id6447160980',
     androidStoreUrl:
       'https://play.google.com/store/apps/details?id=com.ss.android.ugc.tiktok.lite',
+    // Lite は現在 OneLink 直指しで既に実機で招待成立確認済み。
+    // 既存の経路を壊さないため、中継 null で OneLink を直で返す。
+    // 必要なら将来 "/lite_redirect/" に差し替えて Universal Link 経路に寄せる。
+    applinkPathname: null,
   },
   // 本家 TikTok JP(aid=1180、t_only)
   main_jp: {
@@ -118,8 +132,20 @@ const VARIANTS: Record<VariantKey, Variant> = {
     iosStoreUrl: 'https://apps.apple.com/jp/app/id1235601864',
     androidStoreUrl:
       'https://play.google.com/store/apps/details?id=com.ss.android.ugc.trill',
+    // `/t_only_redirect/*` は www.tiktokv.com の AASA で
+    // `com.ss.iphone.ugc.Ame`(本家 TikTok 1180)のみが claim している。
+    // OneLink を直で踏ませると AppsFlyer の web interstitial 側で
+    // TikTok Lite(別アプリ)にフォールバックされることが確認されたため、
+    // 本家 TikTok 招待は実 CTA と同じく `/t_only_redirect/` 中継経由にして、
+    // 既インストール時は Universal Link で本家 TikTok にだけ発火させる。
+    applinkPathname: '/t_only_redirect/',
   },
 };
+
+// Applink 中継の host。pro_scan_code.dc6ed5f4.js では region が JP/CN 系なら
+// `www.tiktokv.com`、それ以外は `app-va.tiktokv.com`。本モジュールが扱うのは
+// 両変種とも JP coin 招待なので www 固定で問題ない。
+const APPLINK_HOST = 'www.tiktokv.com';
 
 /** aid から variant を決める。将来 aid=1233/1340 等を追加する場合はここに足す。 */
 function variantFromAid(aid: string | null | undefined): Variant | null {
@@ -346,5 +372,39 @@ export async function buildOneClickInviteOneLink(raw: string): Promise<string> {
   const params = extractLpParams(lpUrl);
   const inapp = buildInappLandingUrl(params);
   const scheme = buildAppScheme(inapp, params.variant);
-  return buildOneLink(scheme, params);
+  const oneLink = buildOneLink(scheme, params);
+
+  // Applink 中継があればそこで包む(本家 TikTok の `/t_only_redirect/` 等)。
+  // 中継の AASA は aid 専用アプリだけが claim しているので、既インストール時に
+  // Universal Link でピンポイントに正しいアプリへ飛ばせる。
+  const applink = params.variant.applinkPathname;
+  if (applink) {
+    return buildApplinkRelayUrl(applink, scheme, oneLink);
+  }
+  return oneLink;
+}
+
+/**
+ * pro_scan_code.dc6ed5f4.js の `Rg` 関数が吐くのと同じ形式の中継 URL を組む:
+ *
+ *   https://www.tiktokv.com/<applinkPath>?redirect_url=<scheme>&dl=<OneLink>&decode_once=1
+ *
+ * - `redirect_url`: 1 段 URL エンコードされた app scheme。Universal Link で
+ *   アプリに渡り、`decode_once=1` で アプリ側が 1 回だけ decode して開く。
+ * - `dl`: OneLink URL(af_dp は入れたまま)。ブラウザで開いた時のサーバー 302 先。
+ * - `decode_once=1`: redirect_url を server/app が 1 回だけデコードする合図。
+ */
+function buildApplinkRelayUrl(
+  applinkPathname: string,
+  scheme: string,
+  oneLinkUrl: string,
+): string {
+  const relayBase = `https://${APPLINK_HOST}${applinkPathname}`;
+  // 手で組む。URLSearchParams.set は内部で再度エンコードするため、
+  // scheme に含まれる `:` や `/` が二重エンコードされる懸念は無い(URL仕様どおり)。
+  const params = new URLSearchParams();
+  params.set('redirect_url', scheme);
+  params.set('dl', oneLinkUrl);
+  params.set('decode_once', '1');
+  return `${relayBase}?${params.toString()}`;
 }

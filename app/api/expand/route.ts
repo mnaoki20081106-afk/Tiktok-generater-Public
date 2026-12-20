@@ -1,11 +1,19 @@
 import { NextResponse } from 'next/server';
 import { followRedirects, isInviteLpUrl, isTikTokLiteInviteShortLink, parseHttpUrl, resolveOfficialLiteInviteUrl } from '@/lib/link-generator';
+import {
+  isTikTokMainInviteLp,
+  isTikTokMainInviteShortLink,
+  resolveOfficialTikTokMainInviteUrl,
+} from '@/lib/official-tiktok-main-launch';
 
 export const dynamic = 'force-dynamic';
 
 interface ExpandBody {
   url?: unknown;
+  /** Lite 招待: LP 内の公式 lite_redirect URL も抽出して返す */
   includeLaunchUrl?: unknown;
+  /** 本家 TikTok 招待(aid=1180): LP の Smart App Banner を元に t_only_redirect URL を組み立てて返す */
+  includeMainLaunchUrl?: unknown;
 }
 
 /**
@@ -18,6 +26,10 @@ interface ExpandBody {
  *
  * 取りに行くドメインは `followRedirects()` 側で TikTok / AppsFlyer に限定してある。
  * 本文は返さず、URLだけを返す。
+ *
+ * 本家 TikTok 招待(`https://www.tiktok.com/d/2/<code>/`)は includeMainLaunchUrl=true で
+ * 別フローに入り、`lib/official-tiktok-main-launch.ts` が Smart App Banner を抜いて
+ * `tiktokv.com/t_only_redirect/?...` を組み立てて返す。Lite 側とはコード共有しない。
  */
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as ExpandBody | null;
@@ -29,6 +41,22 @@ export async function POST(request: Request) {
 
   try {
     const parsed = parseHttpUrl(url);
+
+    // 本家 TikTok (aid=1180) 招待: 完全に Lite と別経路
+    if (
+      body?.includeMainLaunchUrl === true &&
+      (isTikTokMainInviteShortLink(url) || (!!parsed && isTikTokMainInviteLp(parsed)))
+    ) {
+      const resolved = await resolveOfficialTikTokMainInviteUrl(url);
+      return NextResponse.json({
+        url: resolved.landingUrl,
+        launchUrl: resolved.launchUrl,
+        variant: 'tiktok_main',
+        wid: resolved.artifacts.wid,
+      });
+    }
+
+    // Lite 招待
     if (
       body?.includeLaunchUrl === true &&
       (isTikTokLiteInviteShortLink(url) || (!!parsed && isInviteLpUrl(parsed)))

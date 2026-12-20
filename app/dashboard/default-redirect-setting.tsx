@@ -9,9 +9,9 @@ import { setDefaultRedirectUrl } from './actions';
  * ここに入れたURLが、新規サイト作成時のリダイレクト先URL欄の初期値(グレー表示)、
  * および既存サイトで tiktokUrl が空の時の実行時フォールバックになる。
  *
- * ワンクリック化: チェック時、TikTok Lite の公式短縮招待リンクを
- * サーバー側で LP→launch→OneLink まで圧縮して保存する。X 等からタップ一発で
- * ストアまで行けるので中継LPの離脱を減らせる。
+ * ワンクリック化: チェック時、TikTok 公式の招待リンク(Lite = lite.tiktok.com/t/... /
+ * 本家 = www.tiktok.com/d/2/... / 招待LP URL)をサーバー側で LP→launch→OneLink
+ * まで圧縮して保存する。X 等からタップ一発でストアまで行けるので中継LPの離脱を減らせる。
  */
 export function DefaultRedirectSetting({
   initialValue,
@@ -34,10 +34,12 @@ export function DefaultRedirectSetting({
   const dirty =
     value.trim() !== initialValue.trim() || oneClick !== initialOneClick;
 
-  // ワンクリック化は TikTok Lite の招待短縮 or 招待LPだけ有効。他URLではチェック自体を無効化。
+  // ワンクリック化は TikTok の招待短縮(Lite = lite.tiktok.com/t/、本家 = www.tiktok.com/d/2/)
+  // または招待LPだけ有効。他URLではチェック自体を無効化。
   const trimmed = value.trim();
   const canOneClick =
     /^https:\/\/lite\.tiktok\.com\/t\//i.test(trimmed) ||
+    /^https:\/\/(?:www\.)?tiktok\.com\/d\/2\//i.test(trimmed) ||
     /^https:\/\/www\.tiktok\.com\/ug\/incentive\/share\/pro_scan_code/i.test(trimmed);
 
   const handleSave = () => {
@@ -117,7 +119,7 @@ export function DefaultRedirectSetting({
           <span style={{ marginLeft: 6, color: 'rgba(148,163,184,.65)', fontSize: 12 }}>
             {canOneClick
               ? '(招待LPを省略してストアに直行させる)'
-              : '(TikTok Lite の招待リンクを入力したときに有効化されます)'}
+              : '(TikTok 公式の招待リンクを入力したときに有効化されます)'}
           </span>
         </span>
       </label>

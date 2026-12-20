@@ -109,18 +109,10 @@ assert.doesNotThrow(() => new Script([...linkCardDialog.matchAll(/<script>([\s\S
 assert.ok(!linkCardDialog.includes("document.addEventListener('click',go)"), 'dialog mode does not navigate on background tap — only the OK button');
 assert.ok(!linkCard.includes('window.confirm') && !linkCardDialog.includes('window.confirm'), 'neither link card mode relies on window.confirm');
 for (const page of [linkCard, linkCardDialog]) {
-  // タップ計測はサーバーリレー /t/<slug> 経由に移行。Universal Link が発火する
-  // OneLink に navigator.sendBeacon の POST が負けるため(iOS Safari のアプリ handoff
-  // より先に flush できない)。リレー側で DB書き→302 を返すので取りこぼさない。
-  assert.ok(
-    page.includes("/t/'+encodeURIComponent(slug)+'?h='+encodeURIComponent(window.__linkCardHref||href)"),
-    'link card counts the tap via server relay /t/<slug>?h=<encoded>, not navigator.sendBeacon',
-  );
-  assert.ok(!page.includes('sendBeacon'), 'sendBeacon is removed — relay is deterministic');
-  assert.ok(!page.includes('/api/visit-tap'), 'visit-tap beacon endpoint is no longer called from the viewer');
+  assert.ok(page.includes("sendBeacon('/api/visit-tap'") && page.includes('keepalive:true'), 'link card counts the tap toward the destination (beacon + keepalive fallback)');
   assert.doesNotThrow(() => new Script([...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1]), 'tap-tracking script parses');
 }
-assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'link-card' }, { preview: true }).includes('/t/'), 'editor preview never records taps');
+assert.ok(!renderAlternateViewerHtml({ ...base, templateMode: 'link-card' }, { preview: true }).includes('/api/visit-tap'), 'editor preview never records taps');
 const linkCardBrand = renderAlternateViewerHtml({ ...base, templateMode: 'link-card', ogpCardDomain: 'Instagram' });
 assert.ok(linkCardBrand.includes('<meta property="og:site_name" content="Instagram">'), 'ogpCardDomain is emitted as og:site_name (gofile.pl-style brand label)');
 assert.ok(!linkCardBrand.includes('twitter:domain'), 'twitter:domain is no longer emitted — X cross-checks it and refuses the card');

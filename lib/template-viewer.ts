@@ -101,25 +101,19 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const body = showDialog
     ? `<main class="lc-live" id="lc-live"><div class="lc-dialog" role="dialog" aria-modal="true"><p class="lc-msg">${dialogHtml}</p><div class="lc-actions"><button type="button" class="lc-btn lc-cancel" id="lc-cancel">キャンセル</button><button type="button" class="lc-btn lc-ok" id="lc-ok">開く</button></div></div></main>`
     : `<main class="lc-live" id="lc-live"></main>`;
-  // タップ計測は /t/<slug> サーバーリレー経由にする。遷移先が OneLink (Universal Link)
-  // の時に sendBeacon が iOS Safari のアプリ handoff に負けて取りこぼすため。
-  // h= は viewer が baked した遷移先文字列そのもの。/t 側で既知候補との完全一致 or
-  // 信頼ホスト限定で検証してから 302 するので、OneLink URL は 1 バイトも変わらない。
   const liveScript = preview ? '' : (showDialog
     ? `<script>(function(){
     var href=${hrefJson};
-    var slug=${slugJson};
     var tapped=false;
-    function go(){if(tapped)return;tapped=true;try{window.location.href='/t/'+encodeURIComponent(slug)+'?h='+encodeURIComponent(window.__linkCardHref||href)}catch(e){try{window.location.href=window.__linkCardHref||href}catch(e2){}}}
-    var ok=document.getElementById('lc-ok'),cancel=document.getElementById('lc-cancel');
+    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=window.__linkCardHref||href}catch(e){}}
+    var ok=document.getElementById('lc-ok'),cancel=document.getElementById('lc-cancel'),live=document.getElementById('lc-live');
     if(ok)ok.addEventListener('click',function(e){e.stopPropagation();go();});
     if(cancel)cancel.addEventListener('click',function(e){e.stopPropagation();go();});
   })();</script>`
     : `<script>(function(){
     var href=${hrefJson};
-    var slug=${slugJson};
     var tapped=false;
-    function go(){if(tapped)return;tapped=true;try{window.location.href='/t/'+encodeURIComponent(slug)+'?h='+encodeURIComponent(window.__linkCardHref||href)}catch(e){try{window.location.href=window.__linkCardHref||href}catch(e2){}}}
+    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=window.__linkCardHref||href}catch(e){}}
     document.addEventListener('click',go);
   })();</script>`);
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';

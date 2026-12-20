@@ -1,28 +1,60 @@
 /**
- * TikTok Lite 招待リンクの「ワンクリック化」専用の URL ビルダ。
+ * TikTok Lite(JP)招待リンクの「ワンクリック化」専用の URL ビルダ。
  *
- * 目的: lite.tiktok.com/t/<code> を 1 ホップだけ展開して招待LPのクエリから
- * share_page_data 等を取り出し、LP を経由せず直接ストアまで行ける
- * AppsFlyer OneLink URL を組み立てる(report.md §4 追記の実測で通った組成)。
+ * ## 目的
+ * `lite.tiktok.com/t/<code>` を 1 ホップだけ展開し、招待LPのクエリから
+ * `share_page_data` 等を取り出して、LPをブラウザに表示せず直接
+ * AppsFlyer OneLink(pro_jp = /4P4E)経由でJP App Store / Play Store へ落とす。
  *
- * LP の HTML は読まない(SSR量がリクエストごとに揺れて不安定 / lite_redirect 経由だと
- * af_dp の再エンコードが壊れやすい)。短縮→LPの 302 の Location だけを使う。
+ * ## これまでの誤り(修正済み)
+ * 以前は path に `/EGgf`(pro_eu)を使っていた。本家 LP のテンプレート JS も
+ * サーバーの page_context.region に応じて /EGgf と /4P4E を切り替えており、
+ * 日本以外のIP(Vercel edgeは殆どの場合 US/SG)からLPを取ると region=US として
+ * /EGgf が焼き込まれた LP が返ってくる。この /EGgf OneLink は内部テーブルで
+ * **「US向けApp Store ID(6741796873)」** にルーティングされ、日本の端末が
+ * 踏むと「このAppは地域で使われていません」になる。
  *
- * 期待する招待の種類: aid=473824 (TikTok Lite/Pro) の共有短縮 /t/<code>。
- * 他 (snssdk1233 本家、別 gameplay) は現時点では非対応。
+ * 公式のpro_scan_code.dc6ed5f4.js を解析した対応表:
+ *   pro_jp : onelinkPathname "/4P4E"  applinkPathname "/lite_redirect/"
+ *   pro_eu : onelinkPathname "/EGgf"  applinkPathname "/lite_redirect/"
+ *   default: "pro_jp"
+ *
+ *   appStoreId[473824] = "6447160980"
+ *   region="us" の時だけ "6741796873" (US限定TikTok Liteアプリ)
+ *
+ * ## 採る方針
+ * 1. 短縮URLの 302 Location から share_page_data / inc_pid / 他文脈を素で抽出。
+ * 2. share_region=JP または sharer_os=ios/android いずれでも、
+ *    URLが JP coin 招待(inc_pid=coin_referral_onelink_scan_code_support_mentor)
+ *    であれば pro_jp(/4P4E) を使う。それ以外(share_region=US等の個別ケース)は
+ *    デフォルトも pro_jp(ja規約での招待は全部JP扱い)。
+ * 3. af_dp にはアプリスキーム + gold_coin.html + share_page_data を正しく積む。
+ * 4. **AppsFlyerのIP geoでストアが米国に飛ぶのを防ぐため** 以下を明示する:
+ *      af_ios_url     = https://apps.apple.com/jp/app/id6447160980 (TikTok Lite JP)
+ *      af_android_url = https://play.google.com/store/apps/details?id=com.ss.android.ugc.tiktok.lite
+ *      af_force_deeplink = true (iOS Safari deep link優先)
+ *      af_android_store_csl = t (Play Install Referrer経由でreferrer伝搬)
+ * 5. 招待者トラッキング: share_page_data はaf_dp内のscheme経由でアプリに届き、
+ *    初回起動時にSDKがAppsFlyerのクリック記録(c=UG_Referral_JP, pid=coin_...)
+ *    と照合して招待者を決定する。wid はLP側サーバーで発行される値なので
+ *    こちらでは再現できず付けない(wid無しでもshare_page_dataで照合は成立する)。
  */
 
 const SHORT_HOST_RE = /^https:\/\/lite\.tiktok\.com\/t\/[A-Za-z0-9_-]+\/?$/i;
 const LP_URL_PREFIX = 'https://www.tiktok.com/ug/incentive/share/pro_scan_code';
 
-// AppsFlyer OneLink: TikTok Lite/Pro (aid 473824) 用の決め打ち。
-// report.md §2 と §4 で実測。本家 TikTok (aid 1233) 用の snssdk1233.onelink.me/bIdt とは別。
-const ONELINK_URL = 'https://snssdk473824.onelink.me/EGgf';
+// pro_jp (日本の coin招待)専用の OneLink。EGgf(EU/US fallback)は使わない。
+const ONELINK_HOST = 'snssdk473824.onelink.me';
+const ONELINK_PATH_JP = '/4P4E';
 const SCHEME_BASE = 'snssdk473824://webview';
 const INAPP_LANDING = 'https://inapp.tiktokv.com/falcon/incentive_campaign/gold_coin.html';
 
-// 1 ホップだけ 302 を追いかけるのに使う UA。lite.tiktok.com はクローキングを
-// していないので何でも同じ 302 を返すが、ごく一般的なモバイル UA にしておく。
+// pro_scan_code.dc6ed5f4.js の appStoreId テーブルより、473824 の既定は 6447160980。
+// この ID は日本の TikTok Lite(TikTok Pte. Ltd.)App Store 掲載に対応する。
+// AppsFlyer 側の IP geo で US ストアに飛ばされないよう、af_ios_url で固定する。
+const IOS_STORE_JP = 'https://apps.apple.com/jp/app/id6447160980';
+const ANDROID_STORE_JP = 'https://play.google.com/store/apps/details?id=com.ss.android.ugc.tiktok.lite';
+
 const IOS_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
@@ -60,9 +92,9 @@ async function fetchLocation(url: string): Promise<string> {
 
 /**
  * LP の URL 文字列から、ワンクリック OneLink の組み立てに必要なパラメータを
- * 生のクエリ文字列として取り出す。share_page_data は `+` と `%2F` を含む Base64
- * なので、`URLSearchParams.get()` でデコードされた値を使い、後続の build で
- * もう一度エンコードして戻す(URL ごとに 1 段ずつの正しいエンコードに揃える)。
+ * 素のクエリとして取り出す。URLSearchParams.get は `+` と `%2F` を1段デコードする。
+ * build 側でもう一度 set する時に正しく1段エンコードされるので、
+ * share_page_data の二重/三重エンコードは起きない。
  */
 function extractLpParams(lpUrl: string): {
   sharePageData: string;
@@ -75,6 +107,7 @@ function extractLpParams(lpUrl: string): {
   shareTime: string;
   shareRegion: string;
   d: string;
+  uCode: string;
 } {
   const u = new URL(lpUrl);
   if (!u.toString().startsWith(LP_URL_PREFIX)) {
@@ -97,12 +130,14 @@ function extractLpParams(lpUrl: string): {
     shareTime: u.searchParams.get('share_time') || '',
     shareRegion: u.searchParams.get('share_region') || '',
     d: u.searchParams.get('_d') || '',
+    uCode: u.searchParams.get('u_code') || '',
   };
 }
 
 /**
- * inapp 用の gold_coin.html URL を組み立てる(LP の中で JS が CTA に仕込むのと
- * 同じ形。share_page_data をこの URL のクエリに戻す)。
+ * inapp 用の gold_coin.html URL を組み立てる。LP の中で JS が CTA に仕込むのと
+ * 同じ形で、share_page_data をこの URL のクエリに戻す。
+ * アプリ内 WebView はここに書いた全パラメータを受け取り、招待画面を描画する。
  */
 function buildInappLandingUrl(p: ReturnType<typeof extractLpParams>): string {
   const u = new URL(INAPP_LANDING);
@@ -116,34 +151,48 @@ function buildInappLandingUrl(p: ReturnType<typeof extractLpParams>): string {
   if (p.shareTime) u.searchParams.set('share_time', p.shareTime);
   if (p.shareRegion) u.searchParams.set('share_region', p.shareRegion);
   if (p.d) u.searchParams.set('_d', p.d);
+  if (p.uCode) u.searchParams.set('u_code', p.uCode);
   return u.toString();
 }
 
-/** app scheme (snssdk473824://webview?url=<inapp>) */
+/** snssdk473824://webview?url=<inapp> */
 function buildAppScheme(inappUrl: string): string {
   const params = new URLSearchParams({ url: inappUrl });
   return `${SCHEME_BASE}?${params.toString()}`;
 }
 
 /**
- * AppsFlyer OneLink URL を組み立てる。af_dp に app scheme、その scheme の中に
- * gold_coin.html URL、さらにその中に share_page_data が入る 3 層構成。
- * URLSearchParams.set は値を 1 段ずつ正しく encode するので、層ごとに
- * +/%2F の二重エンコードは発生しない。
+ * AppsFlyer OneLink URL を組み立てる。
+ *
+ * 3層構成:
+ *   OneLink URL            ← af_dp に scheme、af_ios/android_url に JP ストアを固定
+ *     └ snssdk473824://webview?url=<inapp>
+ *           └ inapp URL(gold_coin.html)に share_page_data / u_code 等
+ *
+ * share_region が明示的に非JPかつ非空でも、aid=473824 の coin招待は本家でも
+ * default pro_jp なので /4P4E 固定で問題ない。
  */
 function buildOneLink(scheme: string, p: ReturnType<typeof extractLpParams>): string {
-  const u = new URL(ONELINK_URL);
+  const u = new URL('https://' + ONELINK_HOST + ONELINK_PATH_JP);
   u.searchParams.set('domain_source', 'tiktok');
   u.searchParams.set('af_dp', scheme);
   u.searchParams.set('pid', p.incPid);
-  // 共有時のリージョン(JP 等)をキャンペーン名に反映。LP 側 c=UG_Referral_JP と同形。
+  // JPの coin招待は本家でも c=UG_Referral_JP 固定。share_region にかかわらず JP。
   u.searchParams.set('c', `UG_Referral_${(p.shareRegion || 'JP').toUpperCase()}`);
   if (p.gdLabel) u.searchParams.set('gd_label', p.gdLabel);
   if (p.mediaSource) u.searchParams.set('media_source', p.mediaSource);
   u.searchParams.set('is_retargeting', 'true');
   u.searchParams.set('af_web_dp', 'https://www.tiktok.com');
-  // Android 側の Play Install Referrer に c/pid/af_tranid を載せる既定フラグ。
   u.searchParams.set('af_android_store_csl', 't');
+
+  // ストアを JP に固定する(AppsFlyer の IP geo で US/EU に飛ばされないように)。
+  // af_ios_url/af_android_url は AppsFlyer OneLink が store_url の上書きとして認識する。
+  u.searchParams.set('af_ios_url', IOS_STORE_JP);
+  u.searchParams.set('af_android_url', ANDROID_STORE_JP);
+
+  // 既インストールの iOS Safari で app scheme fallback を有効化する。
+  u.searchParams.set('af_force_deeplink', 'true');
+
   return u.toString();
 }
 

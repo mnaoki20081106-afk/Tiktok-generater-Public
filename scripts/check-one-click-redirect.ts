@@ -31,8 +31,12 @@ const oneLink = await buildOneClickInviteOneLink(lp);
 const olu = new URL(oneLink);
 
 // --- OneLink 本体の骨格 ---
-assert.equal(olu.origin, 'https://snssdk473824.onelink.me', 'OneLink host is TikTok Lite/Pro\'s AppsFlyer app ID');
-assert.equal(olu.pathname, '/EGgf', 'OneLink path is EGgf (Lite/Pro)');
+// path は pro_jp(/4P4E)を使う。pro_scan_code.dc6ed5f4.js の内部テーブルで
+// pro_jp:"/4P4E"、pro_eu:"/EGgf"。以前 /EGgf を使っていたが、/EGgf は
+// 内部で US限定の App Store ID(6741796873)にルーティングされるため、
+// 日本の端末で「このAppは地域で使われていません」が出ていた。
+assert.equal(olu.origin, 'https://snssdk473824.onelink.me', 'OneLink host is TikTok Pro(= TikTok Lite JP) AppsFlyer app ID');
+assert.equal(olu.pathname, '/4P4E', 'OneLink path is 4P4E (pro_jp, JP coin invite)');
 assert.equal(olu.searchParams.get('domain_source'), 'tiktok');
 assert.equal(olu.searchParams.get('pid'), 'coin_referral_onelink_scan_code_support_mentor');
 assert.equal(olu.searchParams.get('c'), 'UG_Referral_JP');
@@ -41,6 +45,15 @@ assert.equal(olu.searchParams.get('media_source'), 'coin_referral_onelink_scan_c
 assert.equal(olu.searchParams.get('is_retargeting'), 'true');
 assert.equal(olu.searchParams.get('af_web_dp'), 'https://www.tiktok.com');
 assert.equal(olu.searchParams.get('af_android_store_csl'), 't');
+
+// --- JP ストア固定(AppsFlyer の IP geo で US/EU にルーティングされないように) ---
+assert.equal(olu.searchParams.get('af_ios_url'), 'https://apps.apple.com/jp/app/id6447160980',
+  'iOS は JP App Store の TikTok Lite(id6447160980)に固定する');
+assert.equal(olu.searchParams.get('af_android_url'),
+  'https://play.google.com/store/apps/details?id=com.ss.android.ugc.tiktok.lite',
+  'Android は JP 版パッケージの Play Store に固定する');
+assert.equal(olu.searchParams.get('af_force_deeplink'), 'true',
+  'iOS Safari で既インストール時にアプリスキームを優先させる');
 
 // --- af_dp に埋め込まれた app scheme ---
 const scheme = olu.searchParams.get('af_dp')!;

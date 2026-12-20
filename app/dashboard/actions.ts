@@ -10,8 +10,7 @@ import { DEVICE_COOKIE } from '@/lib/device';
 import { hashClientHeaderFingerprint, hashClientIp } from '@/lib/request-identity';
 import {
   buildOneClickInviteOneLink,
-  isTikTokLiteInviteLp,
-  isTikTokLiteShortInvite,
+  isTikTokInviteLink,
 } from '@/lib/one-click-redirect';
 
 function randomSlug() {
@@ -116,8 +115,10 @@ export async function setDefaultRedirectUrl(url: string, oneClick: boolean = fal
   let compressed = false;
 
   if (oneClick) {
-    if (!isTikTokLiteShortInvite(trimmed) && !isTikTokLiteInviteLp(trimmed)) {
-      throw new Error('ワンクリック化は TikTok Lite の招待リンク(lite.tiktok.com/t/... または招待LP)でのみ有効です。');
+    if (!isTikTokInviteLink(trimmed)) {
+      throw new Error(
+        'ワンクリック化は TikTok 公式の招待リンク(lite.tiktok.com/t/... / www.tiktok.com/d/2/... / 招待LP)でのみ有効です。',
+      );
     }
     try {
       finalUrl = await buildOneClickInviteOneLink(trimmed);

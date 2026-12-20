@@ -85,9 +85,39 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => values[key] ?? '');
 }
 
+/* 本家 `t_only_redirect` / Lite `lite_redirect` URL から、内側のアプリスキーム URL を取り出す。
+   スキーム URL は `?redirect_url=` に入っていて、`snssdk*://roma_redirect/?...share_page_data=...`
+   の形。招待トークン(share_page_data)が scheme の payload として直接乗っているため、
+   X / Instagram / Line などの in-app WebView(Universal Link を発火させない WKWebView)で
+   タップ時に `location.href = scheme` すれば、OS がスキームを横取りしてアプリへ直渡し。
+   AppsFlyer の Web 経由を迂回するので、招待関係が途中で失われない。
+   取り出せない(そもそも UL 中継 URL でない)ときは null を返して、呼び出し側は
+   従来通り元 URL を 1 段で叩く。 */
+function extractAppSchemeFromLaunchUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (!/^(www|app-va)\.tiktokv\.com$/i.test(u.hostname)) return null;
+    if (!/^\/(t_only|lite)_redirect\/?$/i.test(u.pathname)) return null;
+    const scheme = u.searchParams.get('redirect_url');
+    if (!scheme) return null;
+    if (!/^snssdk(only)?\d+:\/\//i.test(scheme)) return null;
+    return scheme;
+  } catch {
+    return null;
+  }
+}
+
 function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const destination = safeUrl(d.tiktokUrl) || '#';
   const hrefJson = JSON.stringify(destination).replace(/</g, '\\u003c');
+  /* 招待の UL 中継 URL(本家 t_only_redirect / Lite lite_redirect)なら、
+     アプリ内 WebView 用にカスタムスキームを取り出して primary 遷移先にする。
+     未インストール環境では 1.5 秒後に元の UL 中継 URL(= AppsFlyer OneLink へ
+     サーバー 302 するもの)へフォールバックして、ストア経由でインストール後に
+     AppsFlyer SDK がトークンを拾う。pagehide / visibilitychange でタイマを
+     止めるので、アプリが起動して X へ戻った瞬間に誤発火しない。 */
+  const appScheme = extractAppSchemeFromLaunchUrl(destination);
+  const schemeJson = JSON.stringify(appScheme).replace(/</g, '\\u003c');
   const opts = d.templateSettings?.['link-card'] ?? {};
   const showDialog = opts.showDialog === true;
   const dialogRaw = typeof opts.dialogText === 'string' ? opts.dialogText.trim() : '';
@@ -101,19 +131,28 @@ function renderLinkCardViewerHtml(d: TemplateData, preview: boolean): string {
   const body = showDialog
     ? `<main class="lc-live" id="lc-live"><div class="lc-dialog" role="dialog" aria-modal="true"><p class="lc-msg">${dialogHtml}</p><div class="lc-actions"><button type="button" class="lc-btn lc-cancel" id="lc-cancel">キャンセル</button><button type="button" class="lc-btn lc-ok" id="lc-ok">開く</button></div></div></main>`
     : `<main class="lc-live" id="lc-live"></main>`;
+  /* タップ時の遷移ロジック:
+     1) サプライズ抽選(__linkCardHref)が当たったときは、何より先にそれを踏む
+        (当たりの URL はスキームと無関係なので、タップ 1 段で遷移)。
+     2) スキーム URL があるなら、まずそれを叩いてアプリを直起動させる。
+        アプリ未インストール時は何も起きず、1.5 秒後の setTimeout で
+        OneLink 中継(= 元の href)へフォールバックしてストアへ流す。
+        アプリが起動して bfcache で戻ってきたときの誤発火を避けるため、
+        pagehide / visibilitychange でタイマを止める。
+     3) スキームが無いなら、従来通り元 URL を 1 段で叩く。 */
   const liveScript = preview ? '' : (showDialog
     ? `<script>(function(){
-    var href=${hrefJson};
+    var href=${hrefJson},scheme=${schemeJson};
     var tapped=false;
-    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=window.__linkCardHref||href}catch(e){}}
+    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}var win=window.__linkCardHref;if(win){try{window.location.href=win}catch(e){}return;}if(scheme){try{window.location.href=scheme}catch(e){}var timer=setTimeout(function(){try{window.location.href=href}catch(e){}},1500);function cancel(){clearTimeout(timer);}window.addEventListener('pagehide',cancel,{once:true});document.addEventListener('visibilitychange',function(){if(document.hidden)cancel();});return;}try{window.location.href=href}catch(e){}}
     var ok=document.getElementById('lc-ok'),cancel=document.getElementById('lc-cancel'),live=document.getElementById('lc-live');
     if(ok)ok.addEventListener('click',function(e){e.stopPropagation();go();});
     if(cancel)cancel.addEventListener('click',function(e){e.stopPropagation();go();});
   })();</script>`
     : `<script>(function(){
-    var href=${hrefJson};
+    var href=${hrefJson},scheme=${schemeJson};
     var tapped=false;
-    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}try{window.location.href=window.__linkCardHref||href}catch(e){}}
+    function go(){if(!tapped){tapped=true;try{var b=JSON.stringify({slug:${slugJson}});if(!(navigator.sendBeacon&&navigator.sendBeacon('/api/visit-tap',b)))fetch('/api/visit-tap',{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}}var win=window.__linkCardHref;if(win){try{window.location.href=win}catch(e){}return;}if(scheme){try{window.location.href=scheme}catch(e){}var timer=setTimeout(function(){try{window.location.href=href}catch(e){}},1500);function cancel(){clearTimeout(timer);}window.addEventListener('pagehide',cancel,{once:true});document.addEventListener('visibilitychange',function(){if(document.hidden)cancel();});return;}try{window.location.href=href}catch(e){}}
     document.addEventListener('click',go);
   })();</script>`);
   const twitterCard = d.ogpCardType === 'small' ? 'summary' : 'summary_large_image';

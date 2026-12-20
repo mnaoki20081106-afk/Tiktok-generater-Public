@@ -3,7 +3,7 @@ import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { renderViewerHtml, siteToViewerData } from '@/lib/tiktok-viewer';
 import { collectVisitorIdentity, resolveDestinationUrl } from '@/lib/server/surprise';
-import { recordPageHit, recordPageView } from '@/lib/analytics';
+import { recordLinkTap, recordPageHit, recordPageView } from '@/lib/analytics';
 import { DEVICE_COOKIE, HAD_DEVICE_COOKIE_HEADER } from '@/lib/device';
 import { resolvePublicSiteOrigin } from '@/lib/site-url';
 import { renderGofileLiveHtml } from '@/lib/gofile/render';
@@ -63,6 +63,54 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     recordPageView(supabase, site.id, deviceId, userAgent),
     recordPageHit(supabase, { siteId: site.id, userAgent, hadCookie, deviceId, referer }),
   ]));
+
+  /* === 即302リダイレクト(link-card / ダイアログ OFF / サイトコピー未使用) =========
+   *
+   * link-card モードは本来、白画面にタップで遷移させてアプリを起動する実装だった。
+   * 「開きますか？」ダイアログ(showDialog)が OFF の場合は本文が空の白画面で、
+   * 利用者が画面を触るまで何も起きない。これは Universal Link の activation token を
+   * JS の location.href タイミングに合わせるための仕掛けだったが、副作用として
+   * 「開いた直後は白画面のまま止まる」ユーザー体験になっていた。
+   *
+   * サーバーが HTTP 302 を直接返せば、ブラウザは HTML を読み込む前に Location へ
+   * ナビゲートする。利用者が /<slug>/ を開くきっかけ(SMS/X/他アプリのリンクタップ)
+   * がそのナビゲーションの activation token として扱われるため、302 先が Universal
+   * Link の claim 対象ドメイン(本家: www.tiktokv.com/t_only_redirect、Lite:
+   * www.tiktokv.com/lite_redirect、snssdk*.onelink.me/*)であれば、タップ無しで
+   * アプリが起動する(= 現状の「白画面 + 要タップ」が不要になる)。
+   *
+   * 条件:
+   *   - templateMode === 'link-card'(白画面モード。tiktok 風プレビューなど他のモードは
+   *     可視コンテンツがあるので HTML のまま返す)
+   *   - showDialog !== true(「開きますか？」ダイアログ ON のときは利用者に見せる UI が
+   *     あるので HTML のまま返す)
+   *   - siteCloneBodyHtml が無い(「サイトをコピー」で中身を表示する設定なら HTML のまま)
+   *   - クローラではない(OGP 判定済み。クローラは上の ogpCardUrl 302 で処理済み)
+   *   - destinationUrl が http(s) で始まる(ユーザーが遷移先未設定なら HTML に落として
+   *     「設定してください」の画面を見せる)
+   *
+   * 計測: HTML 経路の visit-tap 計測は失われるので、ここで recordLinkTap を after() に
+   * 積んでタップ相当として記録する(閲覧者を 302 で手放した時点でタップと等価)。
+   */
+  const contentData = site.content_data as {
+    templateSettings?: {
+      'link-card'?: { showDialog?: boolean; siteCloneBodyHtml?: string };
+    };
+  } | null;
+  const linkCardOpts = contentData?.templateSettings?.['link-card'];
+  const canInstantRedirect =
+    pageMode === 'link-card' &&
+    linkCardOpts?.showDialog !== true &&
+    !linkCardOpts?.siteCloneBodyHtml &&
+    !isOgpCrawler(userAgent) &&
+    /^https?:\/\//i.test(destinationUrl);
+  if (canInstantRedirect) {
+    after(() => recordLinkTap(supabase, site.id, deviceId));
+    return new Response(null, {
+      status: 302,
+      headers: { 'Location': destinationUrl, 'Vary': 'User-Agent', 'Cache-Control': 'no-store' },
+    });
+  }
 
   const viewerData = siteToViewerData(site, origin);
   viewerData.tiktokUrl = destinationUrl;

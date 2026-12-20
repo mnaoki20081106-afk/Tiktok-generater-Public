@@ -16,6 +16,10 @@ import {
   extractOfficialLiteLaunchUrl,
   validateOfficialLiteLaunchUrl,
 } from './official-lite-launch.ts';
+import {
+  buildOneClickInviteOneLink,
+  isTikTokMainShortInvite,
+} from './one-click-redirect.ts';
 
 export const BTN_LABEL = 'URLを抽出＆自動生成';
 
@@ -1645,6 +1649,32 @@ export async function generateDestinationUrl(
   if (!input) throw new Error('遷移先URLが不正です。http(s):// で始まるURLを入力してください。');
 
   if (Object.keys(overrides).length === 0) {
+    /*
+     * 本家 TikTok (aid=1180) の招待リンクは、Lite 用のビルダ(forceLite=true の buildUrl)に
+     * 通してしまうと OneLink が Lite の /4P4E / snssdk473824 / id6447160980 ラッパーに
+     * 載せ替えられ、本家ではなく Lite が開いてしまう。
+     *
+     * 本家向けは専用の `buildOneClickInviteOneLink` で
+     *   https://www.tiktokv.com/t_only_redirect/?redirect_url=snssdkonly1180://webview?url=<task.html>...&dl=<snssdk1180.onelink.me/BAuo?...>&decode_once=1
+     * を組み立てる。t_only_redirect の AASA は本家 TikTok(com.ss.iphone.ugc.Ame,
+     * id=1235601864)のみが claim しているため、既インストール時は Universal Link で
+     * 本家にだけ発火する(Lite フォールバックが起きない)。
+     *
+     * 対象:
+     *   - 短縮入口: `https://www.tiktok.com/d/2/<code>/`
+     *   - 展開済み招待LP: `tiktok.com/ug/incentive/share/pro_scan_code?aid=1180|share_app_id=1180`
+     */
+    const trimmedRaw = rawUrl.trim();
+    const isMainInviteLp =
+      INVITE_LP_HOST_RE.test(input.hostname) &&
+      INVITE_LP_PATH_RE.test(input.pathname) &&
+      (input.searchParams.get('aid') === '1180' ||
+        input.searchParams.get('share_app_id') === '1180');
+    if (isTikTokMainShortInvite(trimmedRaw) || isMainInviteLp) {
+      const direct = await buildOneClickInviteOneLink(trimmedRaw);
+      return { url: direct, mode: 'onelink', removed: [], liteForced: false };
+    }
+
     /*
      * サイト編集のTikTok Lite招待は、まずLPをサーバー側だけで解析し、
      * TikTok自身が生成した完成済み short_dl(OneLink) を直接配布する。

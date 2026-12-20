@@ -103,6 +103,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     linkCardOpts?.showDialog !== true &&
     !linkCardOpts?.siteCloneBodyHtml &&
     !isOgpCrawler(userAgent) &&
+    !isInAppWebView(userAgent) &&
     /^https?:\/\//i.test(destinationUrl);
   if (canInstantRedirect) {
     after(() => recordLinkTap(supabase, site.id, deviceId));
@@ -157,4 +158,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 const OGP_CRAWLER_UA = /Twitterbot|facebookexternalhit|Facebot|Discordbot|TelegramBot|LinkedInBot|Slackbot-LinkExpanding|Pinterestbot|SkypeUriPreview|LineBotWebhook|MetaInspector|Embedly|iframely|vkShare|W3C_Validator/i;
 function isOgpCrawler(ua: string | null): boolean {
   return !!ua && OGP_CRAWLER_UA.test(ua);
+}
+
+/* SNS や メッセンジャの「アプリ内ブラウザ」(WKWebView ベース) の UA。
+   WKWebView は iOS の Universal Link を発火させないため、302 で直接 UL URL へ
+   飛ばしても AppsFlyer の Web フォールバックに落ちて招待トラッキングを失う。
+   これらは HTML に戻してカスタムスキーム(`snssdk*://`)でアプリを直叩きし、
+   招待トークンをスキームの payload として直渡しする必要がある。
+   Safari / 外部 Chrome / 外部 Firefox は UL が発火するのでここに含めない。 */
+const INAPP_WEBVIEW_UA = /Twitter|TwitterAndroid|FBAN|FBAV|FB_IAB|Instagram|\bLine\/|Discord|LinkedInApp|MicroMessenger|KAKAOTALK|Snapchat|musical_ly|BytedanceWebview|TikTok/i;
+function isInAppWebView(ua: string | null): boolean {
+  return !!ua && INAPP_WEBVIEW_UA.test(ua);
 }

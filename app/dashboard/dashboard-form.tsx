@@ -1494,6 +1494,12 @@ export function DashboardForm({
         ogpCopiedNoticeHost.textContent = hostLabelOf(ogpCardUrlInput.value.trim());
       }
       renderOgpPreview();
+      /* OGPをコピーの ON/OFF で OGP画像・OGPタイトルの必須判定(isOgpCopyActive 依存)が
+         切り替わる。URL を入れた/消した・テンプレートモードを切り替えた・プリセットで
+         cardUrl を入れた等、どの経路でも check() を回す必要があるので、ここで一括更新する。
+         呼び忘れると「コピー URL を入れたのに公開ボタンが有効にならない」/
+         「消したのに有効のまま」になる。 */
+      check();
     }
 
     // === Xカードのライブプレビュー =====================================
@@ -1897,12 +1903,17 @@ export function DashboardForm({
     // 「ファイル共有風」モードは本文をgofileのライブ複製で描画し、SNSカードは
     // ogpCardUrl側(安全なトップページ等)から取る。背景画像・OGP画像・OGPタイトルは
     // このモードの入力項目ではない(タイトルはgofileのフォルダ名を使う)ので必須から外す。
+    /* OGPをコピーに URL を入れると、公開ページは SNS クローラを 302 でコピー先へ
+       逃がすため、こちらの OGP画像・OGPタイトルは SNS 表示に使われない。
+       syncOgpCardTypeUi が入力欄自体を隠すので、必須チェックから外さないと
+       「未入力扱いで公開できない」になる(隠した欄にマークを付けても利用者には
+       見えない)。 */
     const ALL_FIELDS: RequiredField[] = [
       { test: () => !!state.bg, label: '背景画像', el: () => bgArea, when: () => templateMode.value !== 'link-card' && templateMode.value !== 'file' },
-      { test: () => !!state.ogp, label: 'OGP画像', el: () => ogpLabel, when: () => templateMode.value !== 'file' },
+      { test: () => !!state.ogp, label: 'OGP画像', el: () => ogpLabel, when: () => templateMode.value !== 'file' && !isOgpCopyActive() },
       { test: () => !!slugInput.value.trim(), label: '公開URL(slug)', el: () => slugInput },
       { test: () => !!(tiktokUrlInput.value.trim() || defaultRedirect), label: 'TikTok Liteの招待リンク', el: () => tiktokUrlInput },
-      { test: () => !!ogpTitleInput.value.trim(), label: 'OGPタイトル', el: () => ogpTitleInput, when: () => templateMode.value !== 'file' },
+      { test: () => !!ogpTitleInput.value.trim(), label: 'OGPタイトル', el: () => ogpTitleInput, when: () => templateMode.value !== 'file' && !isOgpCopyActive() },
     ];
 
     function requiredFields() {

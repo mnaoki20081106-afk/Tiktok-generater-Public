@@ -52,7 +52,7 @@ export async function POST(request: Request) {
         url: resolved.landingUrl,
         launchUrl: resolved.launchUrl,
         variant: 'tiktok_main',
-        wid: resolved.artifacts.wid,
+        wid: resolved.tokens.wid,
       });
     }
 

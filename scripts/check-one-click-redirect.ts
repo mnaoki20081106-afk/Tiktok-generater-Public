@@ -110,30 +110,26 @@ const mainLp =
   '&share_page_data=' + encodeURIComponent(SPD) +
   '&_d=edk5230b65hafc';
 
-const mainOneLink = await buildOneClickInviteOneLink(mainLp);
-const mainOlu = new URL(mainOneLink);
+const mainRelayUrl = await buildOneClickInviteOneLink(mainLp);
+const mainRelay = new URL(mainRelayUrl);
 
-// --- OneLink 本体(aid=1180 = t_only) ---
-assert.equal(mainOlu.origin, 'https://snssdk1180.onelink.me', '本家: t_only の OneLink host');
-assert.equal(mainOlu.pathname, '/BAuo', '本家: t_only path');
-assert.equal(mainOlu.searchParams.get('domain_source'), 'tiktok');
-assert.equal(mainOlu.searchParams.get('c'), 'UG_Referral_JP');
-assert.equal(mainOlu.searchParams.get('af_force_deeplink'), 'true');
-
-// --- 本家の JP ストア固定 ---
+// --- 本家の返り値は t_only_redirect 中継(本家 TikTok の AASA のみ claim)---
+// 直 OneLink(snssdk1180.onelink.me/BAuo)を踏ませると AppsFlyer web interstitial で
+// 別アプリ(TikTok Lite)に飛ばされるため、実 CTA と同じく中継経由に戻す。
 assert.equal(
-  mainOlu.searchParams.get('af_ios_url'),
-  'https://apps.apple.com/jp/app/id1235601864',
-  '本家: iOS は JP App Store の TikTok(id1235601864)に固定',
+  mainRelay.origin,
+  'https://www.tiktokv.com',
+  '本家: 返り値は tiktokv.com の中継 URL',
 );
 assert.equal(
-  mainOlu.searchParams.get('af_android_url'),
-  'https://play.google.com/store/apps/details?id=com.ss.android.ugc.trill',
-  '本家: Android は com.ss.android.ugc.trill に固定',
+  mainRelay.pathname,
+  '/t_only_redirect/',
+  '本家: pro_scan_code.dc6ed5f4.js の t_only.applinkPathname と一致',
 );
+assert.equal(mainRelay.searchParams.get('decode_once'), '1', '本家: decode_once=1 が付く');
 
-// --- af_dp の中(snssdkonly1180) ---
-const mainScheme = mainOlu.searchParams.get('af_dp')!;
+// --- 中継の redirect_url(scheme) ---
+const mainScheme = mainRelay.searchParams.get('redirect_url')!;
 assert.ok(mainScheme.startsWith('snssdkonly1180://webview?url='), '本家: scheme は snssdkonly1180');
 const mainInapp = new URLSearchParams(mainScheme.split('?')[1]).get('url')!;
 assert.ok(
@@ -147,9 +143,33 @@ assert.equal(mainInappU.searchParams.get('share_region'), 'JP');
 assert.equal(mainInappU.searchParams.get('gameplay'), 'scan_code_support');
 assert.equal(mainInappU.searchParams.get('enter_from'), 'scan_code');
 
-// --- 変種は aid で決まる(URL prefix は同一なので、aid が分岐の唯一の軸) ---
-assert.notEqual(liteOlu.origin, mainOlu.origin, 'Lite と本家は別 OneLink ドメイン');
-assert.notEqual(liteOlu.pathname, mainOlu.pathname, 'Lite と本家は別 path');
+// --- 中継の dl(アプリ未インストール時に server が 302 する先)---
+const mainOneLink = mainRelay.searchParams.get('dl')!;
+const mainOlu = new URL(mainOneLink);
+assert.equal(mainOlu.origin, 'https://snssdk1180.onelink.me', '本家: 中継の dl は t_only OneLink host');
+assert.equal(mainOlu.pathname, '/BAuo', '本家: 中継の dl は /BAuo');
+assert.equal(mainOlu.searchParams.get('c'), 'UG_Referral_JP');
+assert.equal(mainOlu.searchParams.get('af_force_deeplink'), 'true');
+assert.equal(
+  mainOlu.searchParams.get('af_ios_url'),
+  'https://apps.apple.com/jp/app/id1235601864',
+  '本家: iOS は JP App Store の TikTok(id1235601864)に固定',
+);
+assert.equal(
+  mainOlu.searchParams.get('af_android_url'),
+  'https://play.google.com/store/apps/details?id=com.ss.android.ugc.trill',
+  '本家: Android は com.ss.android.ugc.trill に固定',
+);
+// 中継経由でも OneLink の af_dp は scheme を保持(Rg の useShortDl=false 相当)
+const mainOneLinkAfDp = mainOlu.searchParams.get('af_dp');
+assert.ok(
+  mainOneLinkAfDp && mainOneLinkAfDp.startsWith('snssdkonly1180://webview?url='),
+  '本家: 中継の dl の af_dp は redirect_url と同じ scheme',
+);
+
+// --- Lite と本家は返り値の型自体が別 ---
+assert.equal(liteOlu.origin, 'https://snssdk473824.onelink.me', 'Lite は OneLink を直で返す(既存挙動)');
+assert.notEqual(liteOlu.origin, mainRelay.origin, 'Lite は OneLink 直、本家は tiktokv.com 中継');
 
 // =============================================================================
 // エラー系
@@ -202,7 +222,7 @@ try {
   assert.equal(viaLiteShort, liteOneLink, 'Lite 短縮経由でも LP 直指定と同一の OneLink');
 
   const viaMainShort = await buildOneClickInviteOneLink('https://www.tiktok.com/d/2/ZS9aCnVgBK8bo-hnCjm/');
-  assert.equal(viaMainShort, mainOneLink, '本家 短縮経由でも LP 直指定と同一の OneLink');
+  assert.equal(viaMainShort, mainRelayUrl, '本家 短縮経由でも LP 直指定と同一の中継 URL');
 } finally {
   globalThis.fetch = originalFetch;
 }

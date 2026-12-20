@@ -1995,7 +1995,7 @@ export function DashboardForm({
           throw new Error(
             '招待リンクの生成に失敗したため保存を中断しました。' +
               (e instanceof Error ? e.message : String(e)) +
-              '\nTikTok Lite の招待リンク、または公式OneLink(https://snssdk473824.onelink.me/... )を入力してください。'
+              '\nTikTok の招待リンク(Lite = lite.tiktok.com/t/... / 本家 = www.tiktok.com/d/2/... / 公式OneLink)を入力してください。'
           );
         }
         setStatusMsg({ text: '保存中... しばらくお待ちください' });
